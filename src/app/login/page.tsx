@@ -42,11 +42,6 @@ function LoginCard() {
     signIn("google", { callbackUrl });
   };
 
-  const fillDemo = () => {
-    setEmail("demo@khatahisab.in");
-    setPassword("demo123");
-  };
-
   return (
     <div className="w-full max-w-md mx-auto py-4 sm:py-8 px-1">
       <div className="bg-white rounded-3xl border border-slate-200/90 shadow-[0_12px_40px_rgb(15,23,42,0.08)] overflow-hidden relative">
@@ -160,19 +155,10 @@ function LoginCard() {
             </button>
           </form>
 
-          {/* Trust & Demo Fill */}
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-            <span className="inline-flex items-center gap-1 text-emerald-700">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              100% Privacy First
-            </span>
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="text-blue-600 hover:underline font-bold"
-            >
-              Fill Demo Account
-            </button>
+          {/* Trust Footer */}
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+            <span>100% Privacy First • Secure Encrypted Session</span>
           </div>
         </div>
       </div>

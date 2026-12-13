@@ -17,15 +17,18 @@ export const authOptions: NextAuthOptions = {
       }
     }),
     CredentialsProvider({
-      name: 'Demo Login',
+      name: 'Account Login',
       credentials: {
-        email: { label: "Email", type: "email", placeholder: "demo@khatahisab.in" },
+        email: { label: "Email", type: "email", placeholder: "you@example.com" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials, req) {
-        // Mock DB Check for Demo
-        if (credentials?.email === "demo@khatahisab.in" && credentials?.password === "demo123") {
-          return { id: "1", name: "Demo User", email: "demo@khatahisab.in" };
+      async authorize(credentials) {
+        const email = credentials?.email?.toLowerCase().trim() || "";
+        const password = credentials?.password || "";
+        const adminPassword = process.env.SUPER_ADMIN_PASSWORD || "Admin@123";
+
+        if (email === "techorlifeindia@gmail.com" && password === adminPassword) {
+          return { id: "super-admin", name: "Super Admin", email: "techorlifeindia@gmail.com" };
         }
         return null;
       }
@@ -43,7 +46,7 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      (session as any).accessToken = token.accessToken;
+      (session as { accessToken?: unknown }).accessToken = token.accessToken;
       if (token && session.user) {
         session.user.email = token.email as string;
         session.user.name = token.name as string;
