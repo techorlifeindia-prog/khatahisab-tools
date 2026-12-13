@@ -9,6 +9,8 @@ import Pagination from "./Pagination";
 import Link from "next/link";
 import DeleteButton from "./DeleteButton";
 import EditUserModal from "./EditUserModal";
+import ProPlanSettingsCard from "./ProPlanSettingsCard";
+import ToggleProButton from "./ToggleProButton";
 
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
@@ -103,6 +105,8 @@ export default async function AdminUsersPage({
         <SearchForm />
       </div>
 
+      <ProPlanSettingsCard />
+
       <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="w-full overflow-x-auto max-h-[calc(100vh-200px)] overflow-y-auto">
           <table className="w-full text-left border-collapse min-w-[800px] relative">
@@ -111,6 +115,7 @@ export default async function AdminUsersPage({
                 <th className="p-4 font-semibold text-slate-600 text-sm">User</th>
                 <th className="p-4 font-semibold text-slate-600 text-sm">Contact</th>
                 <th className="p-4 font-semibold text-slate-600 text-sm">Role</th>
+                <th className="p-4 font-semibold text-slate-600 text-sm">Plan</th>
                 <th className="p-4 font-semibold text-slate-600 text-sm">Status</th>
                 <th className="p-4 font-semibold text-slate-600 text-sm">Joined</th>
                 <th className="p-4 font-semibold text-slate-600 text-sm text-right">Actions</th>
@@ -167,6 +172,18 @@ export default async function AdminUsersPage({
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 text-slate-700 border border-slate-200">
                           User
                         </span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      {isAdmin ? (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          PRO (Admin)
+                        </span>
+                      ) : (
+                        <ToggleProButton
+                          userId={user._id.toString()}
+                          isPro={user.plan === "pro"}
+                        />
                       )}
                     </td>
                     <td className="p-4">

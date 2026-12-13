@@ -165,6 +165,18 @@ export function useCableCalculator() {
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showSwgChart, setShowSwgChart] = useState(false);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>("local");
+  const [isPro, setIsPro] = useState(false);
+
+  const refreshProStatus = () => {
+    fetch("/api/pro-plan")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (typeof data?.user?.isPro === "boolean") {
+          setIsPro(data.user.isPro);
+        }
+      })
+      .catch(() => {});
+  };
 
   const loadedEmailRef = useRef<string | null>(null);
   const skipNextCloudSaveRef = useRef(false);
@@ -194,11 +206,13 @@ export function useCableCalculator() {
         return (await res.json()) as {
           factoryPrefs: Partial<FactoryPrefs> | null;
           customPresets: SavedCablePreset[];
+          isPro?: boolean;
         };
       })
       .then((cloud) => {
         if (cancelled) return;
         loadedEmailRef.current = email;
+        setIsPro(Boolean(cloud.isPro));
 
         const hasCloudPrefs = Boolean(cloud.factoryPrefs);
         const cloudPresets = Array.isArray(cloud.customPresets) ? cloud.customPresets : [];
@@ -219,9 +233,9 @@ export function useCableCalculator() {
           return;
         }
 
-        // First-time login: push existing local prefs & presets to MongoDB
+        // First-time login: push existing local prefs & (if Pro) presets to MongoDB
         const currentPrefs = prefsStore.getSnapshot();
-        const currentPresets = presetsStore.getSnapshot();
+        const currentPresets = cloud.isPro ? presetsStore.getSnapshot() : [];
         fetch("/api/cable-settings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -259,14 +273,14 @@ export function useCableCalculator() {
       fetch("/api/cable-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ factoryPrefs, customPresets }),
+        body: JSON.stringify({ factoryPrefs, customPresets: isPro ? customPresets : [] }),
       })
         .then((res) => setSyncStatus(res.ok ? "synced" : "error"))
         .catch(() => setSyncStatus("error"));
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [authStatus, session?.user?.email, factoryPrefs, customPresets]);
+  }, [authStatus, session?.user?.email, factoryPrefs, customPresets, isPro]);
 
   const result = useMemo(() => calculateCableMetrics(spec), [spec]);
 
@@ -618,8 +632,10 @@ export function useCableCalculator() {
     copiedSummary,
     showSwgChart,
     isLoggedIn: authStatus === "authenticated",
+    isPro: authStatus === "authenticated" && isPro,
     userEmail: session?.user?.email ?? null,
     syncStatus: effectiveSyncStatus,
+    refreshProStatus,
     updateField,
     applyPreset,
     saveCurrentAsPreset,

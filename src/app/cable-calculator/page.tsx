@@ -1,7 +1,7 @@
 // [TL-CABLE-F-PG: Cable Factory Calculator Page]
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -19,8 +19,10 @@ import {
   X,
   Cloud,
   CloudOff,
+  Crown,
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import ProUpgradeModal from "@/components/ProUpgradeModal";
 import {
   CABLE_PRESETS,
   CONDUCTOR_PRESETS,
@@ -35,6 +37,42 @@ import {
   formatWeight,
 } from "./cableMath";
 import { useCableCalculator } from "./useCableCalculator";
+
+const CATEGORY_STORAGE_KEY = "kh_cable_category_filter_v1";
+type CategoryFilter = "all" | "data" | "house_wire" | "power";
+
+const CATEGORY_TABS: { key: CategoryFilter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "data", label: "Data Cable" },
+  { key: "house_wire", label: "House Wire" },
+  { key: "power", label: "Power" },
+];
+
+const categoryListeners = new Set<() => void>();
+function subscribeCategory(cb: () => void) {
+  categoryListeners.add(cb);
+  return () => categoryListeners.delete(cb);
+}
+function getCategorySnapshot(): CategoryFilter {
+  if (typeof window === "undefined") return "all";
+  const saved = window.localStorage.getItem(CATEGORY_STORAGE_KEY);
+  return saved === "data" || saved === "house_wire" || saved === "power" ? saved : "all";
+}
+function getCategoryServerSnapshot(): CategoryFilter {
+  return "all";
+}
+function setCategoryStorage(next: CategoryFilter) {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(CATEGORY_STORAGE_KEY, next);
+  }
+  categoryListeners.forEach((cb) => cb());
+}
+
+function getCustomPresetCategory(spec: Partial<CableSpecInput>): Exclude<CategoryFilter, "all"> {
+  if ((spec.dataCores ?? 0) > 0) return "data";
+  if ((spec.powerCores ?? 0) === 1) return "house_wire";
+  return "power";
+}
 
 interface CompactInputProps {
   label?: string;
@@ -279,8 +317,10 @@ export default function CableCalculatorPage() {
     copiedSummary,
     showSwgChart,
     isLoggedIn,
+    isPro,
     userEmail,
     syncStatus,
+    refreshProStatus,
     updateField,
     applyPreset,
     saveCurrentAsPreset,
@@ -302,6 +342,35 @@ export default function CableCalculatorPage() {
   const [showQuickCode, setShowQuickCode] = useState(false);
   const [quickCodeInput, setQuickCodeInput] = useState("");
   const [quickCodeError, setQuickCodeError] = useState(false);
+  const [showProModal, setShowProModal] = useState(false);
+
+  const categoryFilter = useSyncExternalStore(
+    subscribeCategory,
+    getCategorySnapshot,
+    getCategoryServerSnapshot
+  );
+
+  const visibleGroups = [
+    { key: "data" as const, label: "4 Core Data / USB Cables" },
+    { key: "house_wire" as const, label: "House Wire (1 Core Multistrand)" },
+    { key: "power" as const, label: "Multi-Core Power / Flexible" },
+  ].filter((g) => categoryFilter === "all" || g.key === categoryFilter);
+
+  const visibleCustomPresets = isPro
+    ? customPresets.filter(
+        (p) => categoryFilter === "all" || getCustomPresetCategory(p.spec) === categoryFilter
+      )
+    : [];
+
+  const handleSelectCategory = (next: CategoryFilter) => {
+    setCategoryStorage(next);
+    if (next === "all") return;
+    const currentIsBuiltIn = CABLE_PRESETS.find((p) => p.id === activePresetId);
+    if (currentIsBuiltIn && currentIsBuiltIn.category !== next) {
+      const firstInCat = CABLE_PRESETS.find((p) => p.category === next);
+      if (firstInCat) applyPreset(firstInCat.id);
+    }
+  };
 
   const activePreset = allPresets.find((p) => p.id === activePresetId) ?? null;
   const canUpdateSelected = activePresetId === null && lastCustomPresetId !== null;
@@ -378,8 +447,28 @@ export default function CableCalculatorPage() {
             </div>
           </div>
 
-          {/* [TL-CABLE-F-PG-03: Light Single-Select Preset Dropdown + Add/Update] */}
+          {/* [TL-CABLE-F-PG-03: Smart Category Filter + Single-Select Preset Dropdown + Add/Update] */}
           <div className="space-y-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {CATEGORY_TABS.map((tab) => {
+                const active = categoryFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => handleSelectCategory(tab.key)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border whitespace-nowrap transition-all ${
+                      active
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="flex items-center gap-1.5 w-full">
               <select
                 value={activePresetId ?? "__custom__"}
@@ -398,11 +487,7 @@ export default function CableCalculatorPage() {
                     ★ Custom: {currentCodeLabel} (Unsaved)
                   </option>
                 )}
-                {[
-                  { key: "data", label: "4 Core Data / USB Cables" },
-                  { key: "house_wire", label: "House Wire (1 Core Multistrand)" },
-                  { key: "power", label: "Multi-Core Power / Flexible" },
-                ].map((group) => (
+                {visibleGroups.map((group) => (
                   <optgroup key={group.key} label={group.label} className="bg-white text-slate-900">
                     {CABLE_PRESETS.filter((p) => p.category === group.key).map((p) => (
                       <option key={p.id} value={p.id} className="bg-white text-slate-900">
@@ -411,9 +496,9 @@ export default function CableCalculatorPage() {
                     ))}
                   </optgroup>
                 ))}
-                {customPresets.length > 0 && (
+                {visibleCustomPresets.length > 0 && (
                   <optgroup label="My Saved Cables" className="bg-white text-slate-900">
-                    {customPresets.map((p) => (
+                    {visibleCustomPresets.map((p) => (
                       <option key={p.id} value={p.id} className="bg-white text-slate-900">
                         ★ {p.code}
                       </option>
@@ -436,6 +521,10 @@ export default function CableCalculatorPage() {
               <button
                 type="button"
                 onClick={() => {
+                  if (!isPro) {
+                    setShowProModal(true);
+                    return;
+                  }
                   if (canSaveNew) {
                     if (canUpdateSelected && lastCustomPresetId) {
                       updateCustomPreset(lastCustomPresetId);
@@ -450,16 +539,17 @@ export default function CableCalculatorPage() {
                   setQuickCodeError(false);
                 }}
                 className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-extrabold border shrink-0 transition-all active:scale-95 ${
-                  canSaveNew
+                  canSaveNew && isPro
                     ? "bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white shadow-sm"
                     : showQuickCode
                       ? "bg-amber-100 border-amber-400 text-amber-900"
                       : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
                 }`}
-                title={canSaveNew ? "Save / Update current cable" : "Add new cable preset"}
+                title={!isPro ? "Upgrade to Pro to add custom cables" : canSaveNew ? "Save / Update current cable" : "Add new cable preset"}
               >
-                {canSaveNew ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                <span>{canSaveNew ? "Update" : "Add"}</span>
+                {!isPro ? <Crown className="w-3.5 h-3.5 text-amber-500" /> : canSaveNew ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{canSaveNew && isPro ? "Update" : "Add"}</span>
+                {!isPro && <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded-full">PRO</span>}
               </button>
             </div>
 
@@ -1141,6 +1231,12 @@ export default function CableCalculatorPage() {
           </div>
         </div>
       </div>
+
+      <ProUpgradeModal
+        open={showProModal}
+        onClose={() => setShowProModal(false)}
+        onUpgraded={refreshProStatus}
+      />
     </div>
   );
 }

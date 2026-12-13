@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getMongoClient } from "@/lib/mongodb";
+import { getUserProStatus } from "@/lib/proPlanStore";
 import type { SavedCablePreset } from "@/app/cable-calculator/useCableCalculator";
 
 interface FactoryPrefsPayload {
@@ -83,11 +84,14 @@ export async function GET() {
     const doc = await db
       .collection<CableUserSettingsDoc>(COLLECTION_NAME)
       .findOne({ userEmail: email });
+    const proStatus = await getUserProStatus(email);
 
     return NextResponse.json({
       factoryPrefs: doc?.factoryPrefs ?? null,
       customPresets: doc?.customPresets ?? [],
       updatedAt: doc?.updatedAt ?? null,
+      isPro: proStatus.isPro,
+      proExpiresAt: proStatus.proExpiresAt,
     });
   } catch (err: unknown) {
     console.error("Cable settings GET error:", err);
@@ -115,6 +119,14 @@ export async function POST(request: Request) {
     const factoryPrefs = sanitizeFactoryPrefs(body.factoryPrefs);
     const customPresets = sanitizeCustomPresets(body.customPresets);
     const updatedAt = new Date();
+
+    const proStatus = await getUserProStatus(email);
+    if (customPresets.length > 0 && !proStatus.isPro) {
+      return NextResponse.json(
+        { error: "Pro plan required to save custom cable sizes", code: "PRO_REQUIRED" },
+        { status: 403 }
+      );
+    }
 
     const client = await getMongoClient();
     const db = client.db();

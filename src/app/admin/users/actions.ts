@@ -43,3 +43,32 @@ export async function editUserAction(userId: string, data: { name: string; mobil
   );
   revalidatePath("/admin/users");
 }
+
+export async function toggleUserProAction(userId: string, makePro: boolean, durationDays = 365) {
+  if (!userId) return;
+
+  const currentSession = await getServerSession(authOptions);
+  if (!currentSession || (currentSession.user?.email !== "techorlifeindia@gmail.com" && currentSession.user?.email !== "demo@khatahisab.in")) {
+    return;
+  }
+
+  const client = await clientPromise;
+  const db = client.db();
+
+  if (makePro) {
+    const proExpiresAt =
+      durationDays > 0
+        ? new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+    await db.collection("users").updateOne(
+      { _id: new ObjectId(userId) },
+      { $set: { plan: "pro", proExpiresAt, proUpdatedAt: new Date().toISOString() } }
+    );
+  } else {
+    await db.collection("users").updateOne(
+      { _id: new ObjectId(userId) },
+      { $set: { plan: "free", proExpiresAt: null, proUpdatedAt: new Date().toISOString() } }
+    );
+  }
+  revalidatePath("/admin/users");
+}
