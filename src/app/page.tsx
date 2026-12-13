@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Calculator, FileText, Image as ImageIcon, Code, Type, Clock, Search, Wand2, QrCode, Sparkles, Rocket } from "lucide-react";
+import { Image as ImageIcon, Code, Type, Clock, Search, Wand2, QrCode, Sparkles, Rocket, Cable } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -21,6 +21,16 @@ function HomeContent() {
       color: "bg-blue-500 shadow-blue-500/20",
       cardBg: "bg-blue-50 border-blue-200",
       badgeColor: "text-blue-600 bg-blue-100/50 border-blue-200",
+    },
+    {
+      title: "Cable & Wire Calculator",
+      description: "Calculate copper (SWG/micron), multistrand house wire & multi-core cable weight and ₹ costing.",
+      icon: <Cable className="w-5 h-5 text-white" />,
+      href: "/cable-calculator",
+      category: "Utility",
+      color: "bg-amber-600 shadow-amber-600/20",
+      cardBg: "bg-amber-50 border-amber-200",
+      badgeColor: "text-amber-700 bg-amber-100/50 border-amber-200",
     },
     {
       title: "Age Calculator",
@@ -92,6 +102,16 @@ function HomeContent() {
       cardBg: "bg-teal-50 border-teal-200",
       badgeColor: "text-teal-700 bg-teal-100/50 border-teal-200",
     },
+    {
+      title: "AI Product Generator",
+      description: "Generate 5 premium e-commerce infographic images from a single product photo.",
+      icon: <Wand2 className="w-5 h-5 text-white" />,
+      href: "/ai-infographics",
+      category: "Media",
+      color: "bg-amber-500 shadow-amber-500/20",
+      cardBg: "bg-amber-50 border-amber-200",
+      badgeColor: "text-amber-700 bg-amber-100/50 border-amber-200",
+    },
   ];
 
   const filteredTools = tools.filter(tool =>
@@ -101,48 +121,48 @@ function HomeContent() {
   );
 
   return (
-    <div className="max-w-5xl mx-auto flex flex-col gap-4 md:gap-6">
+    <div className="max-w-5xl mx-auto flex flex-col gap-3 md:gap-5">
       {/* Hero Section */}
-      <section className="flex flex-col items-center text-center gap-3 md:gap-4 px-3 w-full pt-4 md:pt-8">
+      <section className="flex flex-col items-center text-center gap-1.5 md:gap-2.5 px-1 w-full pt-1 md:pt-4">
         
-        {/* Title & Subtitle (Visible on all devices, but compact on mobile) */}
+        {/* Title & Subtitle (Compact single-line on mobile & tablet) */}
         <div className="w-full">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 leading-[1.1] md:leading-tight">
-            Superfast Free <br className="md:hidden" />
+          <h1 className="text-[21px] sm:text-3xl md:text-4xl lg:text-[38px] xl:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+            Superfast Free{" "}
             <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Online Tools</span>
           </h1>
-          <p className="mt-2 md:mt-4 text-[13px] sm:text-base md:text-xl text-slate-600 max-w-2xl mx-auto font-medium leading-relaxed px-1">
-            A premium collection of high-performance utilities. No intrusive ads, no server uploads. 100% Secure & Local Processing.
+          <p className="mt-0.5 md:mt-2 text-[11px] sm:text-sm md:text-base text-slate-600 max-w-2xl mx-auto font-medium leading-snug px-1">
+            High-performance utilities. 100% Secure &amp; Local Processing.
           </p>
         </div>
 
         {/* Mobile Search */}
-        <div className="w-full md:hidden mt-1 px-1">
+        <div className="w-full md:hidden mt-0.5">
           <GlobalSearch className="w-full" />
         </div>
 
       </section>
 
-      {/* Tools Grid */}
+      {/* Tools Grid (2-col compact on mobile, 4-col on desktop) */}
       <section>
         {filteredTools.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 px-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3.5 xl:gap-4 px-0.5 sm:px-2">
             {filteredTools.map((tool, idx) => (
               <Link
                 key={idx}
                 href={tool.href}
-                className={`group relative flex flex-col p-4 md:p-5 rounded-[20px] border shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-1 active:scale-95 active:shadow-inner ${tool.cardBg}`}
+                className={`group relative flex flex-col p-3 sm:p-4 rounded-2xl sm:rounded-[20px] border shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-1 active:scale-95 ${tool.cardBg}`}
               >
-                <div className="flex items-start justify-between mb-3">
-                  <div className={`p-2.5 rounded-[14px] shadow-lg flex-shrink-0 group-hover:scale-110 transition-transform duration-300 ${tool.color}`}>
+                <div className="flex items-start justify-between gap-1 mb-2 sm:mb-3">
+                  <div className={`p-2 sm:p-2.5 rounded-xl sm:rounded-[14px] shadow-md flex-shrink-0 group-hover:scale-110 transition-transform duration-300 ${tool.color}`}>
                     {tool.icon}
                   </div>
-                  <span className={`text-[9px] font-extrabold px-2 py-1 rounded-md border uppercase tracking-widest ${tool.badgeColor}`}>
+                  <span className={`text-[8px] sm:text-[9px] font-extrabold px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-md border uppercase tracking-wider ${tool.badgeColor}`}>
                     {tool.category}
                   </span>
                 </div>
-                <h3 className="font-extrabold text-[15px] text-slate-800 mb-1.5 leading-tight">{tool.title}</h3>
-                <p className="text-[12px] text-slate-500 font-medium flex-1 leading-relaxed line-clamp-2">
+                <h3 className="font-extrabold text-[13px] sm:text-[15px] text-slate-800 mb-1 leading-tight">{tool.title}</h3>
+                <p className="text-[11px] sm:text-[12px] text-slate-500 font-medium flex-1 leading-snug line-clamp-2">
                   {tool.description}
                 </p>
               </Link>

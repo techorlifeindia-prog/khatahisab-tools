@@ -1,0 +1,139 @@
+// [TL-CABLE-B-API: Cable User Settings MongoDB Sync API]
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { getMongoClient } from "@/lib/mongodb";
+import type { SavedCablePreset } from "@/app/cable-calculator/useCableCalculator";
+
+interface FactoryPrefsPayload {
+  conductorDensity: number;
+  conductorRatePerKg: number;
+  ccaDensity: number;
+  ccaRatePerKg: number;
+  innerDensity: number;
+  innerRatePerKg: number;
+  outerDensity: number;
+  outerRatePerKg: number;
+  copperLayPercent: number;
+  copperWastagePercent: number;
+  danaWastagePercent: number;
+  labourMode: "percent" | "per_meter";
+  labourValue: number;
+}
+
+interface CableUserSettingsDoc {
+  userEmail: string;
+  factoryPrefs: FactoryPrefsPayload | null;
+  customPresets: SavedCablePreset[];
+  updatedAt: Date;
+}
+
+const COLLECTION_NAME = "cable_user_settings";
+
+function sanitizeNumber(val: unknown, fallback: number): number {
+  return typeof val === "number" && Number.isFinite(val) && val >= 0 ? val : fallback;
+}
+
+function sanitizeFactoryPrefs(raw: unknown): FactoryPrefsPayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  return {
+    conductorDensity: sanitizeNumber(r.conductorDensity, 8.89),
+    conductorRatePerKg: sanitizeNumber(r.conductorRatePerKg, 920),
+    ccaDensity: sanitizeNumber(r.ccaDensity, 3.63),
+    ccaRatePerKg: sanitizeNumber(r.ccaRatePerKg, 420),
+    innerDensity: sanitizeNumber(r.innerDensity, 0.93),
+    innerRatePerKg: sanitizeNumber(r.innerRatePerKg, 125),
+    outerDensity: sanitizeNumber(r.outerDensity, 1.34),
+    outerRatePerKg: sanitizeNumber(r.outerRatePerKg, 105),
+    copperLayPercent: sanitizeNumber(r.copperLayPercent, 2),
+    copperWastagePercent: sanitizeNumber(r.copperWastagePercent, 1),
+    danaWastagePercent: sanitizeNumber(r.danaWastagePercent, 2),
+    labourMode: r.labourMode === "per_meter" ? "per_meter" : "percent",
+    labourValue: sanitizeNumber(r.labourValue, 0),
+  };
+}
+
+function sanitizeCustomPresets(raw: unknown): SavedCablePreset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is SavedCablePreset => {
+      if (!item || typeof item !== "object") return false;
+      const obj = item as Record<string, unknown>;
+      return typeof obj.id === "string" && typeof obj.code === "string" && typeof obj.spec === "object";
+    })
+    .slice(0, 100)
+    .map((item) => ({ ...item, isCustom: true }));
+}
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.toLowerCase().trim();
+  if (!email) {
+    return NextResponse.json({ error: "Login required" }, { status: 401 });
+  }
+
+  if (!process.env.MONGODB_URI) {
+    return NextResponse.json({ error: "MongoDB not configured" }, { status: 503 });
+  }
+
+  try {
+    const client = await getMongoClient();
+    const db = client.db();
+    const doc = await db
+      .collection<CableUserSettingsDoc>(COLLECTION_NAME)
+      .findOne({ userEmail: email });
+
+    return NextResponse.json({
+      factoryPrefs: doc?.factoryPrefs ?? null,
+      customPresets: doc?.customPresets ?? [],
+      updatedAt: doc?.updatedAt ?? null,
+    });
+  } catch (err: unknown) {
+    console.error("Cable settings GET error:", err);
+    return NextResponse.json({ error: "Failed to load saved settings" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  const email = session?.user?.email?.toLowerCase().trim();
+  if (!email) {
+    return NextResponse.json({ error: "Login required" }, { status: 401 });
+  }
+
+  if (!process.env.MONGODB_URI) {
+    return NextResponse.json({ error: "MongoDB not configured" }, { status: 503 });
+  }
+
+  try {
+    const body = (await request.json()) as {
+      factoryPrefs?: unknown;
+      customPresets?: unknown;
+    };
+
+    const factoryPrefs = sanitizeFactoryPrefs(body.factoryPrefs);
+    const customPresets = sanitizeCustomPresets(body.customPresets);
+    const updatedAt = new Date();
+
+    const client = await getMongoClient();
+    const db = client.db();
+    await db.collection<CableUserSettingsDoc>(COLLECTION_NAME).updateOne(
+      { userEmail: email },
+      {
+        $set: {
+          userEmail: email,
+          factoryPrefs,
+          customPresets,
+          updatedAt,
+        },
+      },
+      { upsert: true }
+    );
+
+    return NextResponse.json({ ok: true, updatedAt });
+  } catch (err: unknown) {
+    console.error("Cable settings POST error:", err);
+    return NextResponse.json({ error: "Failed to save settings" }, { status: 500 });
+  }
+}

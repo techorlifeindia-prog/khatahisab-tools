@@ -1,40 +1,21 @@
 ---
-description: Master Workspace Rules and Project Logic (Niyam)
+description: Master Workspace Rules and Project Logic (Niyam) — Synced with AGENTS.md
 ---
 
-# 📜 M3BHARAT TOOLS - MASTER RULES (SABHI NIYAM EK SAATH)
+# 📜 KhataHisab Tools — Master Rules (Sabhi Niyam)
 
-Whenever you are working on the **M3Bharat Tools** project, you MUST strictly follow these rules. This is the SINGLE source of truth for all logic and operations.
+> **Single Source of Truth:** Always follow [AGENTS.md](../../AGENTS.md) at the repository root. This workflow summary mirrors those core rules.
 
----
+### 1. 🔒 Hybrid Security Architecture (Zone 1 vs Zone 2)
+- **Zone 1 (100% Offline & Local)**: Calculators, PDF, Image, QR, JSON, and Word utilities MUST execute completely inside the browser without uploading user files.
+- **Zone 2 (Cloud / Server-Powered)**: Only use server API routes for heavy AI, OAuth, or database persistence, with clear privacy disclosure.
 
-### 1. 🔒 THE HYBRID ARCHITECTURE (SECURITY FIRST) NIYAM
-- **Zone 1 (100% Offline & Secure)**: Tools that process personal or sensitive data (e.g., Aadhaar, PAN, Bank Statements, E-commerce Shipping Labels, Passwords, Personal Photos) MUST be executed entirely offline inside the browser. No server uploads. We must uphold our "100% Secure & Local" promise.
-- **Zone 2 (Cloud / Server-Powered)**: Only use backend/server processing for tasks that mathematically or logically require a server (e.g., Domain WHOIS, Heavy AI Processing, Heavy OCR, cracking encrypted files). Any cloud tool MUST have a clear user disclaimer: "Your file/data is temporarily uploaded to our secure servers and deleted instantly."
+### 2. 🎯 KISS Principle, Logic Co-location & `TL-` Tagging
+- Keep each tool in **1–3 cohesive files** (`page.tsx`, `use<ToolName>.ts`, optional pure math helper).
+- Keep files compact (150–350 lines target, 500–700 max) with zero duplicated JSX/logic.
+- Always declare `// [TL-<TOOL>-F-...]` tags on Line 1 and key sections.
+- Use strict TypeScript (no `any`), `lucide-react` icons, and `npx tsc --noEmit` (`0` errors).
 
----
-
-### 2. 🎨 PREMIUM UI & AESTHETICS (WOW FACTOR)
-- **Glassmorphism & Gradients**: Use vibrant gradient backgrounds (e.g., `bg-gradient-to-br from-rose-500 to-purple-600`, `indigo-600 to blue-600`) paired with highly translucent white containers (`bg-white/60 backdrop-blur-xl border border-white/80`).
-- **Rounded Edges & Micro-Animations**: Use `rounded-3xl` for main cards and `rounded-2xl` for internal elements. Apply `transition-all`, `hover:-translate-y-1`, and `hover:shadow-[color]` for an interactive feel.
-- **Iconography**: Use `lucide-react` icons uniformly.
-- **Mobile Perfection**: The UI must never have horizontal scrolling. Always test and apply mobile-first Tailwind classes (`w-full px-2`, `sm:px-4`, stacked layouts using `flex-col` on mobile).
-
----
-
-### 3. 🔍 THE "STRICT PERMISSION" PROTOCOL (ANUMATI NIYAM)
-- **NO UNSOLICITED INVESTIGATION:** Do NOT view files, search the codebase, or check logs without first asking the user.
-- **NO CROSS-TOOL EDITS:** If fixing "Age Calculator", do NOT touch the code of "JSON Formatter" or "PDF Magic" without explicit permission.
-
----
-
-### 🏗️ CORE ARCHITECTURE & LOGIC (DEVELOPMENT RULES)
-1. **Next.js App Router**: Use React Server Components where possible, but use `"use client"` directive at the top of interactive tool pages.
-2. **Logic Co-location**: Keep the tool's business logic extracted into a custom hook (e.g., `usePdfMagic.ts`) and keep the `page.tsx` strictly presentational.
-3. **Strict TypeScript**: No `any` type allowed unless absolutely unavoidable (like casting binary blobs). Always define interfaces for component props and state.
-4. **Mandatory TL-Series Tagging**: Every tool file MUST have unique tags for easy global searching.
-   - Example UI: `// [TL-PDF-MAGIC-01: PDF Magic Page]`
-   - Example Logic: `// [TL-PDF-MAGIC-02: usePdfMagic Hook]`
-5. **No Placeholders**: Never use dummy images. Build real functional code.
-
-**[STRICT ENFORCEMENT]**: These rules are sacred for M3Bharat Tools. Any violation will lead to rework and bugs.
+### 3. 🔍 Strict Scope & DB Safety
+- Do not modify unrelated tools without permission.
+- Protect `.env.local`, NextAuth sessions, and database integrity (MongoDB / PostgreSQL).

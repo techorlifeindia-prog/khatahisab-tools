@@ -3,3 +3,35 @@
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
+
+# 🎯 KhataHisab Tools — Coding Rules & Standards
+
+## 1. KISS Principle & Architecture (Keep It Simple & Smart)
+- **Single Responsibility & Domain Cohesion**: Keep each tool self-contained under `src/app/<tool-name>/` within **1–3 meaningful files max** (`page.tsx` for UI, `use<ToolName>.ts` for state/hook logic, and optional pure math/helper file when complex).
+- **File Size Standard (500–700 Lines Ceiling)**: Aim for **150–350 compact lines** per file; **500–700 lines** is an upper ceiling, not a target.
+- **Compact-First & Zero-Duplication**: Whenever **2+ inputs, cards, rows, or presets** share the same pattern, use one local helper component or config array + `.map()`. Reuse existing shared components (`ShareButton`, `GlobalSearch`, etc.) before adding new ones.
+- **Logic Co-location**: Keep stateful logic and calculations inside a custom hook (`use<ToolName>.ts`) or pure module so `page.tsx` remains cleanly presentational (`"use client"` on interactive tool pages).
+
+## 2. Hybrid Security Architecture (Privacy First)
+- **Zone 1 (100% Browser / Offline)**: Calculators, PDF, Image, QR, JSON, and Word tools MUST process locally in the browser with zero server uploads.
+- **Zone 2 (Server / AI)**: Only use API routes (`src/app/api/`) when mathematically/logically required (AI generation, OAuth, DB persistence), and clearly inform the user when data is sent to a server.
+
+## 3. Premium UI & Mobile Perfection
+- **Glassmorphism & Card System**: Match the existing KhataHisab Tools aesthetic (`rounded-[24px]` / `rounded-3xl` main cards, `rounded-2xl` / `rounded-xl` inner blocks, `lucide-react` icons, subtle shadows and hover transitions).
+- **Zero Horizontal Overflow**: Always build mobile-first (`w-full`, responsive grids/tables with `overflow-x-auto`) so mobile screens never scroll horizontally.
+- **Bilingual Friendly (English + Hindi/Hinglish)**: For India-focused business/factory tools, keep labels clear in English with familiar Hindi/factory terms where helpful.
+
+## 4. Code Quality & Strict TypeScript
+- **Zero `any` & Clean Build**: Never use `any` unless unavoidable for binary/third-party blobs. Always define TypeScript interfaces for inputs, results, and props.
+- **Verification**: Run `npx tsc --noEmit` (must pass with `0` errors) and ESLint on changed files before finishing.
+
+## 5. Mandatory `TL-` Series Code Tagging Standard
+- **File Header Tag (Line 1)**: Every tool file MUST declare a unique `TL-` namespace tag on Line 1:
+  - UI Page: `// [TL-<TOOL>-F-PG: <Title>]` (e.g., `// [TL-CABLE-F-PG: Cable Factory Calculator Page]`)
+  - Custom Hook: `// [TL-<TOOL>-F-HK: <Title>]`
+  - Pure Logic/Lib: `// [TL-<TOOL>-F-LIB: <Title>]`
+- **Section S.No (`-01`, `-02`)**: Organize larger sections with `// [TL-<TOOL>-F-PG-01: ...]` for fast navigation.
+
+## 6. Strict Scope & Database Safety (KhataHisab Standard)
+- **No Unrelated Cross-Tool Edits**: When building or fixing one tool, do not alter unrelated tools unless explicitly requested.
+- **DB & Auth Safety**: Never expose secrets from `.env.local`, never break NextAuth session checks, and back up/verify before any destructive MongoDB or PostgreSQL schema/data change.
