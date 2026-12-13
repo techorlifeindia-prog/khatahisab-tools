@@ -328,11 +328,11 @@ export default function CableCalculatorPage() {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-0 sm:px-2 pb-10">
-      <div className="sm:bg-white sm:rounded-[24px] sm:border sm:border-slate-200/90 sm:shadow-[0_10px_35px_rgb(15,23,42,0.06)] sm:relative sm:overflow-hidden sm:mt-4">
+    <div className="w-full max-w-6xl mx-auto px-0 pb-8">
+      <div className="sm:bg-white sm:rounded-[24px] sm:border sm:border-slate-200/90 sm:shadow-[0_10px_35px_rgb(15,23,42,0.06)] sm:relative sm:overflow-hidden sm:mt-0.5">
         <div className="hidden sm:block absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 via-blue-600 to-emerald-500" />
 
-        <div className="sm:p-5 space-y-2.5">
+        <div className="sm:p-3.5 lg:p-4 space-y-2.5">
           {/* [TL-CABLE-F-PG-02: Native Top App Bar] */}
           <div className="sticky top-0 z-30 -mx-[3px] px-2.5 py-2 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-2 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pb-2 sm:bg-transparent sm:backdrop-blur-none">
             <div className="flex items-center gap-2 min-w-0">
@@ -546,21 +546,21 @@ export default function CableCalculatorPage() {
           )}
 
           {/* [TL-CABLE-F-PG-05: Clean 2-Column Workspace] */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
             {/* LEFT: COMPACT INPUTS */}
-            <div className="lg:col-span-5 space-y-2.5">
+            <div className="lg:col-span-6 space-y-2.5">
               {/* Cable Spec Card (Soft Amber Digital Tint) */}
               <div className="p-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 hover:border-amber-300/80 transition-colors space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-md bg-amber-500 text-white inline-flex items-center justify-center text-[11px] font-black shadow-xs">1</span>
+                  <span className="text-xs font-black text-amber-950 uppercase tracking-wide flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-5 h-5 rounded-md bg-amber-500 text-white inline-flex items-center justify-center text-[11px] font-black shadow-xs shrink-0">1</span>
                     Core &amp; Gauge Spec
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={toggleMixMode}
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border transition-all ${
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border transition-all whitespace-nowrap ${
                         spec.isMixMode
                           ? "bg-slate-900 text-white border-slate-900"
                           : "bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100"
@@ -569,7 +569,7 @@ export default function CableCalculatorPage() {
                     >
                       {spec.isMixMode ? "✓ Mix ON" : "+ Mix (CCA/गेज)"}
                     </button>
-                    <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                    <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 whitespace-nowrap">
                       {result.totalCores}C • {result.totalStrands} तार
                     </span>
                   </div>
@@ -982,7 +982,7 @@ export default function CableCalculatorPage() {
             </div>
 
             {/* RIGHT: COMPACT VISUAL + COMPLETE BREAKUP */}
-            <div className="lg:col-span-7 space-y-2.5">
+            <div className="lg:col-span-6 space-y-2.5">
               {/* Compact Side-by-Side Visual + Cost Share Card */}
               <div className="p-2.5 sm:p-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 flex flex-row items-center gap-3">
                 <CableCrossSectionSvg

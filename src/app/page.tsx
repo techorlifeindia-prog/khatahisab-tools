@@ -121,7 +121,7 @@ function HomeContent() {
   );
 
   return (
-    <div className="max-w-5xl mx-auto flex flex-col gap-3 md:gap-5">
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-3 md:gap-4">
       {/* Hero Section */}
       <section className="flex flex-col items-center text-center gap-1.5 md:gap-2.5 px-1 w-full pt-1 md:pt-4">
         
@@ -146,7 +146,7 @@ function HomeContent() {
       {/* Tools Grid (2-col compact on mobile, 4-col on desktop) */}
       <section>
         {filteredTools.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3.5 xl:gap-4 px-0.5 sm:px-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 px-0">
             {filteredTools.map((tool, idx) => (
               <Link
                 key={idx}

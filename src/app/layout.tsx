@@ -122,77 +122,77 @@ export default function RootLayout({
           </RouteHideOnPaths>
 
           {/* Main Content Area */}
-          <div className="flex-1 w-full px-[3px] md:px-4 pt-0 pb-2 md:py-4 relative z-10 flex gap-2 md:gap-4 lg:gap-6">
+          <div className="flex-1 w-full px-[3px] pt-0 pb-2 md:py-2 relative z-10 flex gap-[3px] md:gap-1.5 lg:gap-2">
             {/* Left Sidebar - Quick Links */}
-            <aside className="hidden lg:block lg:w-56 xl:w-64 shrink-0">
-              <div className="sticky top-24 bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 px-2">Featured Tools</h3>
-                <nav className="space-y-1">
-                  <Link href="/business-booster" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
-                    <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors"><Rocket className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">AI Business Booster</span>
+            <aside className="hidden lg:block lg:w-60 xl:w-64 shrink-0">
+              <div className="sticky top-20 bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-3 xl:p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-2">Featured Tools</h3>
+                <nav className="space-y-0.5">
+                  <Link href="/business-booster" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
+                    <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0"><Rocket className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">AI Business Booster</span>
                   </Link>
-                  <Link href="/cable-calculator" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-amber-600 group">
-                    <div className="p-1.5 rounded-lg bg-amber-100 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0"><Cable className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm truncate">Cable &amp; Wire Calculator</span>
+                  <Link href="/cable-calculator" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-amber-600 group">
+                    <div className="p-1.5 rounded-lg bg-amber-100 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0"><Cable className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Cable &amp; Wire Calculator</span>
                   </Link>
-                  <Link href="/pdf-magic" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-orange-600 group">
-                    <div className="p-1.5 rounded-lg bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white transition-colors"><Crop className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Label Crop Pro</span>
+                  <Link href="/pdf-magic" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-orange-600 group">
+                    <div className="p-1.5 rounded-lg bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white transition-colors shrink-0"><Crop className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Label Crop Pro</span>
                   </Link>
-                  <Link href="/pdf-magic" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-rose-600 group">
-                    <div className="p-1.5 rounded-lg bg-rose-100 text-rose-600 group-hover:bg-rose-500 group-hover:text-white transition-colors"><Wand2 className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">PDF Magic</span>
+                  <Link href="/pdf-magic" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-rose-600 group">
+                    <div className="p-1.5 rounded-lg bg-rose-100 text-rose-600 group-hover:bg-rose-500 group-hover:text-white transition-colors shrink-0"><Wand2 className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">PDF Magic</span>
                   </Link>
-                  <Link href="/json-formatter" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-green-600 group">
-                    <div className="p-1.5 rounded-lg bg-green-100 text-green-600 group-hover:bg-green-500 group-hover:text-white transition-colors"><Code className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">JSON Formatter</span>
+                  <Link href="/json-formatter" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-green-600 group">
+                    <div className="p-1.5 rounded-lg bg-green-100 text-green-600 group-hover:bg-green-500 group-hover:text-white transition-colors shrink-0"><Code className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">JSON Formatter</span>
                   </Link>
-                  <Link href="/image-compressor" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-purple-600 group">
-                    <div className="p-1.5 rounded-lg bg-purple-100 text-purple-600 group-hover:bg-purple-500 group-hover:text-white transition-colors"><ImageIcon className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Image Compressor</span>
+                  <Link href="/image-compressor" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-purple-600 group">
+                    <div className="p-1.5 rounded-lg bg-purple-100 text-purple-600 group-hover:bg-purple-500 group-hover:text-white transition-colors shrink-0"><ImageIcon className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Image Compressor</span>
                   </Link>
-                  <Link href="/word-counter" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-indigo-600 group">
-                    <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors"><Type className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Word Counter</span>
+                  <Link href="/word-counter" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-indigo-600 group">
+                    <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors shrink-0"><Type className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Word Counter</span>
                   </Link>
-                  <Link href="/bg-remover" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-pink-600 group">
-                    <div className="p-1.5 rounded-lg bg-pink-100 text-pink-600 group-hover:bg-pink-500 group-hover:text-white transition-colors"><Sparkles className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Background Remover</span>
+                  <Link href="/bg-remover" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-pink-600 group">
+                    <div className="p-1.5 rounded-lg bg-pink-100 text-pink-600 group-hover:bg-pink-500 group-hover:text-white transition-colors shrink-0"><Sparkles className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Background Remover</span>
                   </Link>
                 </nav>
 
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 px-2 mt-8">Admin</h3>
-                <nav className="space-y-1">
-                  <Link href="/admin/users" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-emerald-600 group">
-                    <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white transition-colors"><ShieldCheck className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Users Panel</span>
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-2 mt-5">Admin</h3>
+                <nav className="space-y-0.5">
+                  <Link href="/admin/users" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-emerald-600 group">
+                    <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-600 group-hover:bg-emerald-500 group-hover:text-white transition-colors shrink-0"><ShieldCheck className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Users Panel</span>
                   </Link>
-                  <Link href="/admin/messages" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-indigo-600 group">
-                    <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors"><Mail className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">Inbox</span>
+                  <Link href="/admin/messages" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-indigo-600 group">
+                    <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors shrink-0"><Mail className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Inbox</span>
                   </Link>
-                  <a href="https://vercel.com/khata-hisab-s-projects/khatahisab-tools/analytics" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
-                    <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600 group-hover:bg-blue-500 group-hover:text-white transition-colors"><BarChart3 className="w-4 h-4" /></div>
-                    <span className="font-semibold text-sm">View Analytics</span>
+                  <a href="https://vercel.com/khata-hisab-s-projects/khatahisab-tools/analytics" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
+                    <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600 group-hover:bg-blue-500 group-hover:text-white transition-colors shrink-0"><BarChart3 className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">View Analytics</span>
                   </a>
                 </nav>
 
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 px-2 mt-8">Categories</h3>
-                <nav className="space-y-1">
-                  <a href="#" className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-sm font-semibold">
+                <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-2 mt-5">Categories</h3>
+                <nav className="space-y-0.5">
+                  <a href="#" className="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-[13px] font-semibold">
                     <span>Document Tools</span>
                     <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs">1</span>
                   </a>
-                  <a href="#" className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-sm font-semibold">
+                  <a href="#" className="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-[13px] font-semibold">
                     <span>Developer Tools</span>
                     <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs">1</span>
                   </a>
-                  <a href="#" className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-sm font-semibold">
+                  <a href="#" className="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-[13px] font-semibold">
                     <span>Media Tools</span>
                     <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs">2</span>
                   </a>
-                  <a href="#" className="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-sm font-semibold">
+                  <a href="#" className="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-white text-slate-600 hover:text-blue-600 transition-all text-[13px] font-semibold">
                     <span>Utilities</span>
                     <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-xs">2</span>
                   </a>
