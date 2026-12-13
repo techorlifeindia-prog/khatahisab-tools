@@ -89,15 +89,15 @@ export default async function AdminUsersPage({
     .toArray();
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="p-3 bg-blue-100 text-blue-600 rounded-2xl shrink-0">
-            <ShieldCheck className="w-8 h-8" />
+    <div className="w-full space-y-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-blue-100 text-blue-600 rounded-xl shrink-0">
+            <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
-            <p className="text-slate-500">Manage your registered users ({totalUsers} total)</p>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">Admin Dashboard</h1>
+            <p className="text-xs text-slate-500">Manage registered users ({totalUsers} total)</p>
           </div>
         </div>
         
@@ -107,18 +107,18 @@ export default async function AdminUsersPage({
 
       <ProPlanSettingsCard />
 
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="w-full overflow-x-auto max-h-[calc(100vh-200px)] overflow-y-auto">
-          <table className="w-full text-left border-collapse min-w-[800px] relative">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div className="w-full overflow-x-auto max-h-[calc(100vh-190px)] overflow-y-auto">
+          <table className="w-full text-left border-collapse min-w-[780px] relative">
             <thead className="sticky top-0 z-10">
               <tr className="bg-slate-50 shadow-sm border-b border-slate-200">
-                <th className="p-4 font-semibold text-slate-600 text-sm">User</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm">Contact</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm">Role</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm">Plan</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm">Status</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm">Joined</th>
-                <th className="p-4 font-semibold text-slate-600 text-sm text-right">Actions</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">User</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Contact</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Role</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Plan</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Status</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide">Joined</th>
+                <th className="p-3 font-semibold text-slate-600 text-xs uppercase tracking-wide text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">

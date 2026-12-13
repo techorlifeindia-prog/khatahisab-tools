@@ -4,6 +4,7 @@ import { getMongoClient } from "@/lib/mongodb";
 export interface ProPlanConfig {
   planTitle: string;
   priceInr: number;
+  originalPriceInr: number;
   durationDays: number; // 0 = lifetime, 30 = monthly, 365 = yearly
   razorpayActive: boolean;
   razorpayKeyId: string;
@@ -14,6 +15,7 @@ export interface ProPlanConfig {
 export interface PublicProPlanConfig {
   planTitle: string;
   priceInr: number;
+  originalPriceInr: number;
   durationDays: number;
   razorpayActive: boolean;
   razorpayConfigured: boolean;
@@ -33,8 +35,9 @@ const ADMIN_EMAILS = new Set(["techorlifeindia@gmail.com", "demo@khatahisab.in"]
 
 const DEFAULT_CONFIG: ProPlanConfig = {
   planTitle: "Cable & Wire Pro Plan",
-  priceInr: 199,
-  durationDays: 365,
+  priceInr: 49,
+  originalPriceInr: 499,
+  durationDays: 30,
   razorpayActive: true,
   razorpayKeyId: "",
   razorpayKeySecret: "",
@@ -68,6 +71,7 @@ export async function getProPlanConfig(): Promise<ProPlanConfig> {
     return {
       planTitle: typeof doc?.planTitle === "string" && doc.planTitle.trim() ? doc.planTitle.trim() : DEFAULT_CONFIG.planTitle,
       priceInr: typeof doc?.priceInr === "number" && Number.isFinite(doc.priceInr) && doc.priceInr >= 1 ? Math.round(doc.priceInr) : DEFAULT_CONFIG.priceInr,
+      originalPriceInr: typeof doc?.originalPriceInr === "number" && Number.isFinite(doc.originalPriceInr) && doc.originalPriceInr >= 0 ? Math.round(doc.originalPriceInr) : DEFAULT_CONFIG.originalPriceInr,
       durationDays: typeof doc?.durationDays === "number" && Number.isFinite(doc.durationDays) && doc.durationDays >= 0 ? Math.round(doc.durationDays) : DEFAULT_CONFIG.durationDays,
       razorpayActive: typeof doc?.razorpayActive === "boolean" ? doc.razorpayActive : DEFAULT_CONFIG.razorpayActive,
       razorpayKeyId: (typeof doc?.razorpayKeyId === "string" && doc.razorpayKeyId.trim()) || envKeyId,
@@ -88,6 +92,7 @@ export function toPublicProPlanConfig(cfg: ProPlanConfig): PublicProPlanConfig {
   return {
     planTitle: cfg.planTitle,
     priceInr: cfg.priceInr,
+    originalPriceInr: cfg.originalPriceInr,
     durationDays: cfg.durationDays,
     razorpayActive: cfg.razorpayActive,
     razorpayConfigured: Boolean(cfg.razorpayActive && cfg.razorpayKeyId && cfg.razorpayKeySecret),
@@ -97,6 +102,7 @@ export function toPublicProPlanConfig(cfg: ProPlanConfig): PublicProPlanConfig {
 export async function updateProPlanConfig(input: {
   planTitle?: string;
   priceInr?: number;
+  originalPriceInr?: number;
   durationDays?: number;
   razorpayActive?: boolean;
   razorpayKeyId?: string;
@@ -109,6 +115,10 @@ export async function updateProPlanConfig(input: {
       typeof input.priceInr === "number" && Number.isFinite(input.priceInr) && input.priceInr >= 1
         ? Math.round(input.priceInr)
         : current.priceInr,
+    originalPriceInr:
+      typeof input.originalPriceInr === "number" && Number.isFinite(input.originalPriceInr) && input.originalPriceInr >= 0
+        ? Math.round(input.originalPriceInr)
+        : current.originalPriceInr,
     durationDays:
       typeof input.durationDays === "number" && Number.isFinite(input.durationDays) && input.durationDays >= 0
         ? Math.round(input.durationDays)

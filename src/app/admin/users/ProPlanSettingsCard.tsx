@@ -2,11 +2,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Crown, KeyRound, Save, CheckCircle2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Crown, KeyRound, Save, CheckCircle2 } from "lucide-react";
 
 interface AdminPlanState {
   planTitle: string;
   priceInr: number;
+  originalPriceInr: number;
   durationDays: number;
   razorpayActive: boolean;
   razorpayKeyId: string;
@@ -17,13 +18,15 @@ interface AdminPlanState {
 export default function ProPlanSettingsCard() {
   const [form, setForm] = useState<AdminPlanState>({
     planTitle: "Cable & Wire Pro Plan",
-    priceInr: 199,
-    durationDays: 365,
+    priceInr: 49,
+    originalPriceInr: 499,
+    durationDays: 30,
     razorpayActive: true,
     razorpayKeyId: "",
     razorpayKeySecret: "",
     hasSecret: false,
   });
+  const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -36,6 +39,7 @@ export default function ProPlanSettingsCard() {
           ...prev,
           planTitle: data.plan.planTitle ?? prev.planTitle,
           priceInr: data.plan.priceInr ?? prev.priceInr,
+          originalPriceInr: data.plan.originalPriceInr ?? prev.originalPriceInr,
           durationDays: data.plan.durationDays ?? prev.durationDays,
           razorpayActive: data.plan.razorpayActive ?? prev.razorpayActive,
           razorpayKeyId: data.admin?.razorpayKeyId ?? "",
@@ -56,6 +60,7 @@ export default function ProPlanSettingsCard() {
         body: JSON.stringify({
           planTitle: form.planTitle,
           priceInr: Number(form.priceInr),
+          originalPriceInr: Number(form.originalPriceInr),
           durationDays: Number(form.durationDays),
           razorpayActive: form.razorpayActive,
           razorpayKeyId: form.razorpayKeyId,
@@ -80,38 +85,71 @@ export default function ProPlanSettingsCard() {
     }
   };
 
+  const validityLabel =
+    form.durationDays === 0 ? "Lifetime" : `${form.durationDays}d`;
+
   return (
     <form
       onSubmit={handleSave}
-      className="bg-white p-5 rounded-3xl border border-amber-200/80 shadow-sm space-y-4"
+      className="bg-white px-4 py-3 rounded-2xl border border-amber-200/80 shadow-xs space-y-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-amber-100 text-amber-700 rounded-xl">
-            <Crown className="w-5 h-5" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setExpanded((p) => !p)}
+          className="flex items-center gap-2.5 text-left min-w-0 flex-1"
+        >
+          <div className="p-1.5 bg-amber-100 text-amber-700 rounded-xl shrink-0">
+            <Crown className="w-4 h-4" />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Pro Plan &amp; Razorpay Settings
-            </h2>
-            <p className="text-xs text-slate-500">
-              Change Pro amount, validity &amp; Razorpay keys anytime (9 presets stay free; 10th+ requires Pro).
-            </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-sm font-bold text-slate-900">
+                Pro Plan &amp; Razorpay
+              </h2>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                {form.originalPriceInr > form.priceInr ? `₹${form.originalPriceInr} → ` : ""}₹{form.priceInr} / {validityLabel}
+              </span>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                  form.razorpayActive && form.razorpayKeyId
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-slate-100 text-slate-600 border-slate-200"
+                }`}
+              >
+                {form.razorpayActive && form.razorpayKeyId ? "Razorpay Live ✓" : "Razorpay Setup"}
+              </span>
+            </div>
           </div>
-        </div>
+        </button>
 
-        <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={form.razorpayActive}
-            onChange={(e) => setForm((p) => ({ ...p, razorpayActive: e.target.checked }))}
-            className="w-4 h-4 rounded border-slate-300 text-blue-600"
-          />
-          Razorpay Enabled
-        </label>
+        <div className="flex items-center gap-2 shrink-0">
+          {expanded && (
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.razorpayActive}
+                onChange={(e) => setForm((p) => ({ ...p, razorpayActive: e.target.checked }))}
+                className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600"
+              />
+              Enabled
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((p) => !p)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition-colors"
+          >
+            <span>{expanded ? "Hide" : "Edit"}</span>
+            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {expanded && (
+        <>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div className="lg:col-span-2">
           <label className="block text-xs font-bold text-slate-600 mb-1">Plan Title</label>
           <input
@@ -124,7 +162,18 @@ export default function ProPlanSettingsCard() {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-600 mb-1">Price (₹ INR)</label>
+          <label className="block text-xs font-bold text-slate-600 mb-1">MRP (₹, 0 = Hide)</label>
+          <input
+            type="number"
+            min={0}
+            value={form.originalPriceInr}
+            onChange={(e) => setForm((p) => ({ ...p, originalPriceInr: Math.max(0, Number(e.target.value) || 0) }))}
+            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-500"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-600 mb-1">Offer Price (₹)</label>
           <input
             type="number"
             min={1}
@@ -136,7 +185,7 @@ export default function ProPlanSettingsCard() {
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-600 mb-1">Validity (Days, 0 = Lifetime)</label>
+          <label className="block text-xs font-bold text-slate-600 mb-1">Validity (Days, 0 = Life)</label>
           <input
             type="number"
             min={0}
@@ -194,6 +243,8 @@ export default function ProPlanSettingsCard() {
           <CheckCircle2 className="w-4 h-4" />
           <span>{msg}</span>
         </div>
+      )}
+        </>
       )}
     </form>
   );

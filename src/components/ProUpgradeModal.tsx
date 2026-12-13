@@ -8,6 +8,7 @@ import { CheckCircle2, Crown, Lock, LogIn, ShieldCheck, X } from "lucide-react";
 interface PublicPlan {
   planTitle: string;
   priceInr: number;
+  originalPriceInr: number;
   durationDays: number;
   razorpayActive: boolean;
   razorpayConfigured: boolean;
@@ -61,8 +62,9 @@ export default function ProUpgradeModal({
   const { data: session, status: authStatus } = useSession();
   const [plan, setPlan] = useState<PublicPlan>({
     planTitle: "Cable & Wire Pro Plan",
-    priceInr: 199,
-    durationDays: 365,
+    priceInr: 49,
+    originalPriceInr: 499,
+    durationDays: 30,
     razorpayActive: true,
     razorpayConfigured: false,
   });
@@ -204,17 +206,31 @@ export default function ProUpgradeModal({
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="flex items-baseline justify-between bg-amber-50/70 border border-amber-200 rounded-2xl px-4 py-3">
+          <div className="flex items-center justify-between gap-3 bg-amber-50/70 border border-amber-200 rounded-2xl px-4 py-3">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wide text-amber-800">
-                9 Built-in Presets Free • 10th+ Pro
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-amber-800">
+                  9 Presets Free • 10th+ Pro
+                </span>
+                {plan.originalPriceInr > plan.priceInr && (
+                  <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white">
+                    {Math.round(((plan.originalPriceInr - plan.priceInr) / plan.originalPriceInr) * 100)}% OFF
+                  </span>
+                )}
               </div>
               <div className="text-xs font-semibold text-slate-600 mt-0.5">
                 {formatValidity(plan.durationDays)}
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900">
-              {loadingPlan ? "..." : `₹${plan.priceInr}`}
+            <div className="text-right shrink-0">
+              {plan.originalPriceInr > plan.priceInr && (
+                <div className="text-xs font-bold text-slate-400 line-through">
+                  ₹{plan.originalPriceInr}
+                </div>
+              )}
+              <div className="text-2xl font-black text-slate-900 leading-none">
+                {loadingPlan ? "..." : `₹${plan.priceInr}`}
+              </div>
             </div>
           </div>
 
