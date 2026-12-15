@@ -965,31 +965,31 @@ export default function DataCableAssemblyView({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-              {LENGTH_PRESETS.map((lp) => (
-                <button
-                  key={lp.mm}
-                  type="button"
-                  onClick={() => update("cuttingLengthMm", lp.mm)}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition-colors ${
-                    input.cuttingLengthMm === lp.mm
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {lp.label}
-                </button>
-              ))}
-            </div>
-
             <div className="grid grid-cols-3 gap-1.5 items-end">
-              <FieldInput
-                label="Cut Length"
-                step={5}
-                value={input.cuttingLengthMm}
-                onChange={(v) => update("cuttingLengthMm", v)}
-                unit="mm"
-              />
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-1 mb-0.5 max-w-[82px] sm:max-w-[90px]">
+                  <span className="text-[10px] font-bold text-slate-500 truncate">Cut</span>
+                  <select
+                    value={LENGTH_PRESETS.some((p) => p.mm === input.cuttingLengthMm) ? String(input.cuttingLengthMm) : "custom"}
+                    onChange={(e) => {
+                      if (e.target.value !== "custom") update("cuttingLengthMm", Number(e.target.value));
+                    }}
+                    aria-label="Quick Cut Length"
+                    className="bg-transparent text-[10px] font-extrabold text-amber-700 focus:outline-none cursor-pointer"
+                  >
+                    {LENGTH_PRESETS.map((lp) => (
+                      <option key={lp.mm} value={String(lp.mm)}>{lp.label}</option>
+                    ))}
+                    <option value="custom">Custom</option>
+                  </select>
+                </div>
+                <FieldInput
+                  step={5}
+                  value={input.cuttingLengthMm}
+                  onChange={(v) => update("cuttingLengthMm", v)}
+                  unit="mm"
+                />
+              </div>
               <FieldInput
                 label="Stripping"
                 step={1}

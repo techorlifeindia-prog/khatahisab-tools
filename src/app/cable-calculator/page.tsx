@@ -21,8 +21,10 @@ import {
   Cloud,
   CloudOff,
   Crown,
+  Share2,
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import ActionMenu from "@/components/ActionMenu";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
 import DataCableAssemblyView from "./DataCableAssemblyView";
 import {
@@ -437,29 +439,52 @@ function CableCalculatorInner() {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              <button
-                onClick={resetSpec}
-                className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors"
-                title="Reset to 30/10/42"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleCopySummary}
-                className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-bold rounded-xl transition-all active:scale-95 ${
-                  copiedSummary
-                    ? "bg-emerald-600 text-white"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                }`}
-                title="Copy ₹ Report"
-              >
-                {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedSummary ? "Copied" : "Copy"}</span>
-              </button>
-              <ShareButton
-                title="Cable Factory Calculator"
-                text="Calculate Copper, Inner LD & Outer DOP PVC weight & costing."
-              />
+              {workspaceTab === "raw" ? (
+                <>
+                  <button
+                    onClick={handleCopySummary}
+                    className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-bold rounded-xl transition-all active:scale-95 ${
+                      copiedSummary
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                    }`}
+                    title="Copy ₹ Report"
+                  >
+                    {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSummary ? "Copied" : "Copy"}</span>
+                  </button>
+                  <ActionMenu
+                    ariaLabel="Calculator actions"
+                    items={[
+                      {
+                        label: "Reset",
+                        icon: <RotateCcw className="w-3.5 h-3.5" />,
+                        onClick: resetSpec,
+                      },
+                      {
+                        label: "Share",
+                        icon: <Share2 className="w-3.5 h-3.5" />,
+                        onClick: () => {
+                          if (typeof navigator !== "undefined" && navigator.share) {
+                            navigator.share({
+                              title: "Cable Factory Calculator",
+                              text: "Calculate Copper, Inner LD & Outer DOP PVC weight & costing.",
+                              url: window.location.href,
+                            }).catch(() => {});
+                          } else if (typeof window !== "undefined") {
+                            navigator.clipboard?.writeText(window.location.href).catch(() => {});
+                          }
+                        },
+                      },
+                    ]}
+                  />
+                </>
+              ) : (
+                <ShareButton
+                  title="Data Cable Costing Calculator"
+                  text="Calculate ready data cable per-piece cost, moulding, connectors & packing."
+                />
+              )}
             </div>
           </div>
 
@@ -663,8 +688,8 @@ function CableCalculatorInner() {
             )}
           </div>
 
-          {/* [TL-CABLE-F-PG-04: Digital Split Summary Strip] */}
-          <div className="grid grid-cols-2 divide-x divide-slate-200/80 rounded-2xl border border-slate-200 bg-gradient-to-r from-amber-50/45 via-white to-blue-50/45 shadow-xs">
+          {/* [TL-CABLE-F-PG-04: Digital Split Summary Strip — Fixed bottom on mobile, top on desktop] */}
+          <div className="fixed bottom-1.5 inset-x-[3px] lg:static lg:inset-x-auto z-30 grid grid-cols-2 divide-x divide-slate-200/80 rounded-2xl border border-slate-200 bg-white/95 lg:bg-gradient-to-r lg:from-amber-50/45 lg:via-white lg:to-blue-50/45 backdrop-blur-md lg:backdrop-blur-none shadow-[0_-4px_20px_rgba(15,23,42,0.12)] lg:shadow-xs">
             {summaryStats.map((item, idx) => (
               <div key={item.label} className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -1285,6 +1310,7 @@ function CableCalculatorInner() {
               </div>
             </div>
           </div>
+          <div className="h-14 lg:hidden" />
             </>
           )}
         </div>
