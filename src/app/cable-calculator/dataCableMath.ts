@@ -62,6 +62,7 @@ export interface DataCableAssemblyInput {
   rejectionPct: number;
   profitMarginMode?: "percent" | "per_piece";
   profitMarginPct: number;
+  gstPct?: number;
 }
 
 export const DEFAULT_DATA_CABLE_INPUT: DataCableAssemblyInput = {
@@ -76,20 +77,21 @@ export const DEFAULT_DATA_CABLE_INPUT: DataCableAssemblyInput = {
   sideACost: 2.8,
   sideBPresetId: "type_c_16",
   sideBCost: 4.2,
-  solderingCost: 0.6,
-  innerMouldGrams: 1.8,
-  innerDanaRatePerKg: 125,
-  innerMouldLabour: 0.4,
-  outerMouldGrams: 2.5,
-  outerDanaRatePerKg: 105,
-  outerMouldLabour: 0.5,
-  testingCost: 0.3,
-  bandingCost: 0.2,
-  packingCost: 1.5,
+  solderingCost: 0.35,
+  innerMouldGrams: 1.25,
+  innerDanaRatePerKg: 155,
+  innerMouldLabour: 0.23,
+  outerMouldGrams: 1.75,
+  outerDanaRatePerKg: 200,
+  outerMouldLabour: 0.23,
+  testingCost: 0.05,
+  bandingCost: 0.06,
+  packingCost: 0,
   directMouldPackTotal: null,
-  rejectionPct: 1.5,
-  profitMarginMode: "percent",
-  profitMarginPct: 20,
+  rejectionPct: 0,
+  profitMarginMode: "per_piece",
+  profitMarginPct: 3,
+  gstPct: 18,
 };
 
 export interface DataCableAssemblyResult {
@@ -118,6 +120,9 @@ export interface DataCableAssemblyResult {
   cost100Pcs: number;
   sellingPricePerPiece: number;
   profitPerPiece: number;
+  gstPct: number;
+  gstAmountPerPiece: number;
+  priceWithGstPerPiece: number;
   wireSharePct: number;
   connectorsSharePct: number;
   mouldSolderSharePct: number;
@@ -161,7 +166,7 @@ export function calculateDataCableAssembly(
   const mouldingTotalCost = innerMouldTotalCost + outerMouldTotalCost;
   const testingCost = Math.max(0, input.testingCost);
   const bandingPackingCost = Math.max(0, input.bandingCost) + Math.max(0, input.packingCost);
-  const autoMouldPackTotal = mouldingTotalCost + bandingPackingCost;
+  const autoMouldPackTotal = solderingCost + testingCost + mouldingTotalCost + bandingPackingCost;
   const isDirectMouldPack =
     typeof input.directMouldPackTotal === "number" &&
     Number.isFinite(input.directMouldPackTotal) &&
@@ -173,8 +178,6 @@ export function calculateDataCableAssembly(
   const subtotalCost =
     wireCost +
     connectorsCost +
-    solderingCost +
-    testingCost +
     effectiveMouldPackTotal;
 
   const rejectionCost = subtotalCost * (Math.max(0, input.rejectionPct) / 100);
@@ -187,12 +190,18 @@ export function calculateDataCableAssembly(
       ? totalCostPerPiece + marginVal
       : totalCostPerPiece * (1 + marginVal / 100);
   const profitPerPiece = sellingPricePerPiece - totalCostPerPiece;
+  const gstPct =
+    typeof input.gstPct === "number" && Number.isFinite(input.gstPct) && input.gstPct >= 0
+      ? input.gstPct
+      : 18;
+  const gstAmountPerPiece = sellingPricePerPiece * (gstPct / 100);
+  const priceWithGstPerPiece = sellingPricePerPiece + gstAmountPerPiece;
 
   const denom = totalCostPerPiece > 0 ? totalCostPerPiece : 1;
   const wireSharePct = (wireCost / denom) * 100;
   const connectorsSharePct = (connectorsCost / denom) * 100;
   const mouldSolderSharePct =
-    (((isDirectMouldPack ? effectiveMouldPackTotal : mouldingTotalCost) + solderingCost) / denom) * 100;
+    ((isDirectMouldPack ? effectiveMouldPackTotal : mouldingTotalCost + solderingCost) / denom) * 100;
   const packTestSharePct = Math.max(0, 100 - wireSharePct - connectorsSharePct - mouldSolderSharePct);
 
   return {
@@ -221,6 +230,9 @@ export function calculateDataCableAssembly(
     cost100Pcs,
     sellingPricePerPiece,
     profitPerPiece,
+    gstPct,
+    gstAmountPerPiece,
+    priceWithGstPerPiece,
     wireSharePct,
     connectorsSharePct,
     mouldSolderSharePct,

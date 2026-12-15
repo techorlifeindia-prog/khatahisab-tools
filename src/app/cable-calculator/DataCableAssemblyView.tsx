@@ -523,7 +523,10 @@ export default function DataCableAssemblyView({
       `Moulding (Inner+Outer): ${formatInr(result.mouldingTotalCost)}`,
       `Testing + Banding/Pkg: ${formatInr(result.testingCost + result.bandingPackingCost)}`,
       `Ready Cost: ${formatInr(result.totalCostPerPiece)}/pc (${formatInr(result.cost100Pcs)} / 100 pcs)`,
-      `Selling Quote (+${input.profitMarginPct}%): ${formatInr(result.sellingPricePerPiece)}/pc`,
+      `Selling Quote: ${formatInr(result.sellingPricePerPiece)}/pc`,
+      ...(result.gstPct > 0
+        ? [`With ${result.gstPct}% GST: ${formatInr(result.priceWithGstPerPiece)}/pc`]
+        : []),
     ].join("\n");
     navigator.clipboard.writeText(text).then(() => {
       setCopied(true);
@@ -551,28 +554,22 @@ export default function DataCableAssemblyView({
       dot: "bg-blue-500",
       cost: result.connectorsCost,
     },
-    {
-      title: "3. Soldering & Tinning",
-      sub: "Solder wire, flux & labour",
-      dot: "bg-indigo-500",
-      cost: result.solderingCost,
-    },
     ...(result.isDirectMouldPack
       ? [
           {
-            title: "4. Moulding, Banding & Packing (Direct)",
+            title: "3. Soldering, Moulding & Packing (Direct)",
             sub: `Direct total override (Auto was ${formatInr(result.autoMouldPackTotal)})`,
             dot: "bg-emerald-500",
             cost: result.effectiveMouldPackTotal,
           },
-          {
-            title: "5. Testing (QC)",
-            sub: "Continuity & fast-charge QC",
-            dot: "bg-cyan-500",
-            cost: result.testingCost,
-          },
         ]
       : [
+          {
+            title: "3. Soldering & Tinning",
+            sub: "Solder wire, flux & labour",
+            dot: "bg-indigo-500",
+            cost: result.solderingCost,
+          },
           {
             title: "4. Inner Moulding (LD)",
             sub: `${input.innerMouldGrams}g dana (${formatInr(result.innerMouldMaterialCost)}) + ${formatInr(input.innerMouldLabour)} labour`,
@@ -1008,11 +1005,11 @@ export default function DataCableAssemblyView({
             </div>
           </div>
 
-          {/* Card 2: Connectors & Soldering */}
+          {/* Card 2: USB Connectors */}
           <div className="p-3 rounded-2xl border border-blue-200/80 bg-blue-50/40 space-y-2">
             <span className="text-xs font-black text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
               <span className="w-5 h-5 rounded-md bg-blue-600 text-white inline-flex items-center justify-center text-[11px] font-black">2</span>
-              Connectors &amp; Soldering (₹/pc)
+              USB Connectors (₹/pc)
             </span>
 
             <div className="grid grid-cols-[1fr_88px] sm:grid-cols-[1fr_108px] gap-2">
@@ -1098,29 +1095,14 @@ export default function DataCableAssemblyView({
                 unit="₹"
               />
             </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <FieldInput
-                label="Soldering + Wire + Flux"
-                value={input.solderingCost}
-                onChange={(v) => update("solderingCost", v)}
-                unit="₹"
-              />
-              <FieldInput
-                label="Testing (QC) / Pc"
-                value={input.testingCost}
-                onChange={(v) => update("testingCost", v)}
-                unit="₹"
-              />
-            </div>
           </div>
 
-          {/* Card 3: Inner/Outer Moulding, Banding & Packing */}
-          <div className="p-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 space-y-2">
+          {/* Card 3: Soldering, Moulding & Packing */}
+          <div className="p-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-black text-emerald-950 uppercase tracking-wide flex items-center gap-1.5">
                 <span className="w-5 h-5 rounded-md bg-emerald-600 text-white inline-flex items-center justify-center text-[11px] font-black">3</span>
-                Moulding, Banding &amp; Packing
+                Soldering, Moulding &amp; Packing
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <div className="flex items-center gap-1 px-2 py-0.5 bg-white border border-emerald-200 rounded-lg focus-within:ring-2 focus-within:ring-emerald-500/30">
@@ -1144,7 +1126,7 @@ export default function DataCableAssemblyView({
                       }
                     }}
                     className="w-12 bg-transparent text-xs font-black text-slate-900 placeholder:text-slate-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    title="Enter direct total Moulding+Banding+Pkg ₹ (leave blank for Auto)"
+                    title="Enter direct total Soldering+Moulding+Packing ₹ (leave blank for Auto)"
                   />
                   <span className="text-[10px] font-bold text-slate-400">₹</span>
                   {result.isDirectMouldPack && (
@@ -1170,37 +1152,88 @@ export default function DataCableAssemblyView({
               </div>
             </div>
 
-            <div className="grid grid-cols-[1fr_1fr_1fr_76px] gap-1.5 items-end">
-              <FieldInput label="Inner (g)" value={input.innerMouldGrams} onChange={(v) => update("innerMouldGrams", v)} unit="g" />
-              <FieldInput label="LD ₹/kg" step={5} value={input.innerDanaRatePerKg} onChange={(v) => update("innerDanaRatePerKg", v)} unit="₹" />
-              <FieldInput label="Labour" value={input.innerMouldLabour} onChange={(v) => update("innerMouldLabour", v)} unit="₹" />
-              <div className="px-1.5 py-1 rounded-lg bg-white border border-emerald-200 text-center">
-                <div className="text-[8px] font-bold text-slate-400 truncate">
-                  {result.innerMouldMaterialCost.toFixed(2)}+{input.innerMouldLabour.toFixed(2)}
+            {result.isDirectMouldPack && (
+              <div className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800 flex items-center justify-between gap-2">
+                <span>Direct Total Override Active ({formatInr(result.effectiveMouldPackTotal)}/pc)</span>
+                <button
+                  type="button"
+                  onClick={() => update("directMouldPackTotal", null)}
+                  className="underline hover:text-amber-950 shrink-0"
+                >
+                  Use Auto
+                </button>
+              </div>
+            )}
+
+            {/* Compact Moulding Table */}
+            <div className={`space-y-1.5 ${result.isDirectMouldPack ? "opacity-50" : ""}`}>
+              <div className="grid grid-cols-[50px_1fr_1fr_1fr_68px] gap-1.5 text-[9px] font-extrabold uppercase tracking-wider text-slate-400 px-0.5">
+                <span>Mould</span>
+                <span>Gram</span>
+                <span>Dana ₹/kg</span>
+                <span>Labour</span>
+                <span className="text-right">Total</span>
+              </div>
+
+              <div className="grid grid-cols-[50px_1fr_1fr_1fr_68px] gap-1.5 items-center">
+                <div className="leading-tight">
+                  <div className="text-[11px] font-extrabold text-slate-800">Inner</div>
+                  <div className="text-[9px] font-bold text-slate-400">LD</div>
                 </div>
-                <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.innerMouldTotalCost)}</div>
+                <FieldInput label="" value={input.innerMouldGrams} onChange={(v) => update("innerMouldGrams", v)} unit="g" />
+                <FieldInput label="" step={5} value={input.innerDanaRatePerKg} onChange={(v) => update("innerDanaRatePerKg", v)} unit="₹" />
+                <FieldInput label="" value={input.innerMouldLabour} onChange={(v) => update("innerMouldLabour", v)} unit="₹" />
+                <div className="px-1.5 py-1 rounded-lg bg-white border border-emerald-200 text-center">
+                  <div className="text-[8px] font-bold text-slate-400 truncate">
+                    {result.innerMouldMaterialCost.toFixed(2)}+{input.innerMouldLabour.toFixed(2)}
+                  </div>
+                  <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.innerMouldTotalCost)}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[50px_1fr_1fr_1fr_68px] gap-1.5 items-center">
+                <div className="leading-tight">
+                  <div className="text-[11px] font-extrabold text-slate-800">Outer</div>
+                  <div className="text-[9px] font-bold text-slate-400">PVC</div>
+                </div>
+                <FieldInput label="" value={input.outerMouldGrams} onChange={(v) => update("outerMouldGrams", v)} unit="g" />
+                <FieldInput label="" step={5} value={input.outerDanaRatePerKg} onChange={(v) => update("outerDanaRatePerKg", v)} unit="₹" />
+                <FieldInput label="" value={input.outerMouldLabour} onChange={(v) => update("outerMouldLabour", v)} unit="₹" />
+                <div className="px-1.5 py-1 rounded-lg bg-white border border-emerald-200 text-center">
+                  <div className="text-[8px] font-bold text-slate-400 truncate">
+                    {result.outerMouldMaterialCost.toFixed(2)}+{input.outerMouldLabour.toFixed(2)}
+                  </div>
+                  <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.outerMouldTotalCost)}</div>
+                </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-[1fr_1fr_1fr_76px] gap-1.5 items-end">
-              <FieldInput label="Outer (g)" value={input.outerMouldGrams} onChange={(v) => update("outerMouldGrams", v)} unit="g" />
-              <FieldInput label="PVC ₹/kg" step={5} value={input.outerDanaRatePerKg} onChange={(v) => update("outerDanaRatePerKg", v)} unit="₹" />
-              <FieldInput label="Labour" value={input.outerMouldLabour} onChange={(v) => update("outerMouldLabour", v)} unit="₹" />
-              <div className="px-1.5 py-1 rounded-lg bg-white border border-emerald-200 text-center">
-                <div className="text-[8px] font-bold text-slate-400 truncate">
-                  {result.outerMouldMaterialCost.toFixed(2)}+{input.outerMouldLabour.toFixed(2)}
-                </div>
-                <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.outerMouldTotalCost)}</div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5 items-end">
+            {/* Process & Packing 4-Col Row */}
+            <div className={`grid grid-cols-4 gap-1.5 pt-2 border-t border-emerald-200/70 items-end ${result.isDirectMouldPack ? "opacity-50" : ""}`}>
+              <FieldInput label="Solder" value={input.solderingCost} onChange={(v) => update("solderingCost", v)} unit="₹" />
+              <FieldInput label="Test (QC)" value={input.testingCost} onChange={(v) => update("testingCost", v)} unit="₹" />
               <FieldInput label="Banding" value={input.bandingCost} onChange={(v) => update("bandingCost", v)} unit="₹" />
               <FieldInput label="Box / Pkg" value={input.packingCost} onChange={(v) => update("packingCost", v)} unit="₹" />
-              <FieldInput label="Reject %" step={0.5} value={input.rejectionPct} onChange={(v) => update("rejectionPct", v)} unit="%" />
-              <div className="min-w-0">
-                <label className="block text-[10px] font-bold text-slate-500 mb-0.5 truncate">Margin</label>
-                <div className="flex items-center gap-0.5 w-full max-w-[82px] sm:max-w-[90px] px-2 py-1.5 bg-white border border-slate-200 rounded-lg focus-within:ring-2 focus-within:ring-blue-500/30">
+            </div>
+          </div>
+
+          {/* Separate Reject % & Selling Margin Card */}
+          <div className="p-3 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-black text-slate-900 uppercase tracking-wide">
+                Selling Margin &amp; QC
+              </div>
+              <div className="text-[11px] font-semibold text-emerald-700 truncate">
+                Profit: +{formatInr(result.profitPerPiece)}/pc • Quote {formatInr(result.sellingPricePerPiece)}
+              </div>
+            </div>
+            <div className="flex items-end gap-2 shrink-0">
+              <div className="w-[74px]">
+                <FieldInput label="Reject %" step={0.5} value={input.rejectionPct} onChange={(v) => update("rejectionPct", v)} unit="%" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Margin</label>
+                <div className="flex items-center gap-1 w-24 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg focus-within:ring-2 focus-within:ring-emerald-500/30">
                   <input
                     type="number"
                     min={0}
@@ -1211,7 +1244,8 @@ export default function DataCableAssemblyView({
                       const parsed = Number(e.target.value);
                       if (Number.isFinite(parsed) && parsed >= 0) update("profitMarginPct", parsed);
                     }}
-                    className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-bold text-slate-900 text-left focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    aria-label="Selling Margin"
+                    className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-black text-slate-900 text-left focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <select
                     value={input.profitMarginMode === "per_piece" ? "per_piece" : "percent"}
@@ -1219,7 +1253,7 @@ export default function DataCableAssemblyView({
                       update("profitMarginMode", e.target.value === "per_piece" ? "per_piece" : "percent")
                     }
                     aria-label="Margin Type"
-                    className="bg-transparent text-[11px] font-extrabold text-emerald-700 focus:outline-none cursor-pointer shrink-0"
+                    className="bg-transparent text-xs font-extrabold text-emerald-700 focus:outline-none cursor-pointer shrink-0"
                   >
                     <option value="percent">%</option>
                     <option value="per_piece">₹</option>
@@ -1319,24 +1353,39 @@ export default function DataCableAssemblyView({
 
       {/* Fixed Bottom KPI Strip on Mobile/App, Top Strip on Desktop */}
       <div className="fixed bottom-1.5 inset-x-[3px] lg:static lg:order-first lg:inset-x-auto z-30 grid grid-cols-3 rounded-2xl border border-slate-200 bg-white/95 lg:bg-slate-50/70 backdrop-blur-md lg:backdrop-blur-none shadow-[0_-4px_20px_rgba(15,23,42,0.12)] lg:shadow-none divide-x divide-slate-200 overflow-hidden">
-        <div className="px-3 py-2 flex flex-col justify-center">
-          <div className="text-[10px] font-extrabold text-slate-500 uppercase">1 Ready Piece</div>
+        <div className="px-2.5 sm:px-3 py-2 flex flex-col justify-center">
+          <div className="text-[10px] font-extrabold text-slate-500 uppercase truncate">1 Ready Piece</div>
           <div className="text-base sm:text-xl font-black text-amber-600 leading-tight">
             {formatInr(result.totalCostPerPiece)}
           </div>
         </div>
-        <div className="px-3 py-2 flex flex-col justify-center">
-          <div className="text-[10px] font-extrabold text-slate-500 uppercase">100 Pcs Box</div>
-          <div className="text-base sm:text-xl font-black text-blue-600 leading-tight">
-            {formatInr(result.cost100Pcs)}
-          </div>
-        </div>
-        <div className="px-3 py-2 flex flex-col justify-center bg-emerald-50/80">
+        <div className="px-2.5 sm:px-3 py-2 flex flex-col justify-center bg-emerald-50/70">
           <div className="text-[10px] font-extrabold text-emerald-700 uppercase truncate">
             Quote ({input.profitMarginMode === "per_piece" ? `+₹${input.profitMarginPct}/pc` : `+${input.profitMarginPct}%`})
           </div>
           <div className="text-base sm:text-xl font-black text-emerald-700 leading-tight">
             {formatInr(result.sellingPricePerPiece)}
+          </div>
+        </div>
+        <div className="px-2.5 sm:px-3 py-2 flex flex-col justify-center bg-blue-50/70">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] font-extrabold text-blue-800 uppercase truncate">With GST</span>
+            <select
+              value={result.gstPct}
+              onChange={(e) => update("gstPct", Number(e.target.value))}
+              aria-label="GST Percentage"
+              className="bg-transparent text-[10px] font-black text-blue-700 focus:outline-none cursor-pointer shrink-0"
+            >
+              <option value={0}>0%</option>
+              <option value={5}>5%</option>
+              <option value={9}>9%</option>
+              <option value={12}>12%</option>
+              <option value={18}>18%</option>
+              <option value={28}>28%</option>
+            </select>
+          </div>
+          <div className="text-base sm:text-xl font-black text-blue-700 leading-tight">
+            {formatInr(result.priceWithGstPerPiece)}
           </div>
         </div>
       </div>
