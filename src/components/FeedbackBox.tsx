@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { MessageSquarePlus, Send, CheckCircle2, X, AlertCircle, Lightbulb } from "lucide-react";
+import { Send, CheckCircle2, X, AlertCircle, Lightbulb } from "lucide-react";
 
 const TOOL_LABELS: Record<string, string> = {
   "/": "Homepage",
@@ -103,9 +103,9 @@ export function FeedbackBox() {
           aria-label="Open Complaint & Suggestion Box"
           className="group flex items-center justify-center h-12 min-w-12 px-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30 hover:shadow-xl hover:shadow-blue-600/40 hover:scale-105 active:scale-95 transition-all duration-300"
         >
-          <MessageSquarePlus className="w-5 h-5 shrink-0" />
+          <Send className="w-5 h-5 shrink-0" />
           <span className="max-w-0 overflow-hidden whitespace-nowrap text-xs font-extrabold opacity-0 group-hover:max-w-[140px] group-hover:ml-2 group-hover:opacity-100 transition-all duration-300">
-            Feedback
+            Support
           </span>
         </button>
       ) : (

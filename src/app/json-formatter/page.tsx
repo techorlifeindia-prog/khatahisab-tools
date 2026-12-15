@@ -4,6 +4,7 @@ import { useJsonFormatter } from "./useJsonFormatter";
 import { Code, CheckCircle, AlertCircle, Copy, Trash2, Maximize2, Minimize2, Settings2, FileCode2 } from "lucide-react";
 import { useState } from "react";
 import Editor from "@monaco-editor/react";
+import { BackButton } from "@/components/BackButton";
 
 // [TL-JSON-F-01: JSON Formatter Page (Pro)]
 export default function JsonFormatterPage() {
@@ -33,10 +34,15 @@ export default function JsonFormatterPage() {
   return (
     <div className="w-full max-w-7xl mx-auto space-y-4 md:space-y-6 overflow-hidden px-1">
       {/* Header */}
-      <div className="text-center space-y-4">
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3">
-          JSON Formatter <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Pro</span>
-        </h1>
+      <div className="text-center space-y-4 relative pt-2">
+        <div className="relative flex items-center justify-center px-10">
+          <div className="absolute left-0">
+            <BackButton />
+          </div>
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex items-center justify-center gap-2">
+            JSON Formatter <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Pro</span>
+          </h1>
+        </div>
         <p className="text-slate-600 text-sm sm:text-base md:text-lg font-medium max-w-2xl mx-auto w-full px-2">
           Powered by VS Code Engine. Exact error tracing, Auto-Fix, and TS Interface generation.
         </p>

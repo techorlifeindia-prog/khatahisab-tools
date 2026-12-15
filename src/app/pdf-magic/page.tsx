@@ -6,6 +6,7 @@ import {
   Settings, CheckCircle2, AlertCircle, Wand2, Plus, Scissors, ShieldAlert, Stamp, Crop, Eye, Minus
 } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
+import { BackButton } from "@/components/BackButton";
 
 // [TL-PDF-MAGIC-01: PDF Magic Page]
 export default function PdfMagicPage() {
@@ -219,13 +220,18 @@ export default function PdfMagicPage() {
     <div className="w-full max-w-6xl mx-auto space-y-6 md:space-y-8 overflow-hidden px-2">
       {/* Header */}
       <div className="text-center space-y-3 md:space-y-4 pt-4">
-        <div className="flex items-center justify-center gap-3 sm:gap-5">
-          <div className="inline-flex items-center justify-center p-2.5 sm:p-4 bg-gradient-to-br from-rose-500 to-purple-600 rounded-xl sm:rounded-3xl shadow-lg shadow-purple-500/20">
-            <Wand2 className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
+        <div className="relative flex items-center justify-center px-10">
+          <div className="absolute left-0">
+            <BackButton />
           </div>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-800">
-            PDF Magic <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-purple-600">Pro</span>
-          </h1>
+          <div className="flex items-center justify-center gap-3 sm:gap-4">
+            <div className="inline-flex items-center justify-center p-2.5 sm:p-4 bg-gradient-to-br from-rose-500 to-purple-600 rounded-xl sm:rounded-3xl shadow-lg shadow-purple-500/20">
+              <Wand2 className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
+            </div>
+            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-800">
+              PDF Magic <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-purple-600">Pro</span>
+            </h1>
+          </div>
         </div>
         <p className="text-sm sm:text-base md:text-lg text-slate-600 font-medium max-w-2xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
           The ultimate all-in-one toolkit for your PDF files. <span className="text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-md inline-flex items-center gap-1 mt-2 sm:mt-0"><CheckCircle2 className="w-4 h-4" /> 100% Secure & Local</span>

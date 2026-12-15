@@ -3,6 +3,7 @@
 import { useAgeCalculator } from "./useAgeCalculator";
 import { Calendar, Clock, Heart, CalendarDays } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
+import { BackButton } from "@/components/BackButton";
 import { Suspense, useEffect, useState } from "react";
 
 // [TL-AGE-F-01: Age Calculator Page]
@@ -46,6 +47,7 @@ function AgeCalculatorContent() {
 
           {/* COMPACT App-Style Header */}
           <div className="flex items-center gap-3 sm:gap-4 mb-6 md:mb-8 mt-1 pr-16">
+            <BackButton />
             <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shadow-sm">
               <Clock className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.5} />
             </div>

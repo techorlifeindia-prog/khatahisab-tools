@@ -94,8 +94,8 @@ export default function RootLayout({
             <div className="absolute top-[20%] right-[10%] w-[30%] h-[30%] rounded-full bg-emerald-400/10 blur-[100px] animate-pulse" style={{ animationDelay: '1s' }}></div>
           </div>
 
-          {/* Header (hidden on mobile for standalone app routes like /cable-calculator, visible on desktop) */}
-          <RouteHideOnPaths paths={["/cable-calculator"]} mobileOnly>
+          {/* Header (hidden on mobile for all sub-pages except homepage, visible on desktop) */}
+          <RouteHideOnPaths exceptPaths={["/"]} mobileOnly>
             <header className="sticky top-0 z-50 w-full border-b border-white/50 bg-white/70 backdrop-blur-xl shadow-sm">
               <div className="w-full px-2 md:px-4 h-16 flex items-center justify-between gap-3 lg:gap-4">
                 <Link href="/" className="flex items-center gap-2 cursor-pointer hover:opacity-90 transition-opacity shrink-0">

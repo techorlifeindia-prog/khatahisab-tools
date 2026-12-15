@@ -3,6 +3,7 @@
 
 import { Store, Star, MessageSquare, Loader2, CheckCircle2, AlertCircle, LogOut, LogIn } from 'lucide-react';
 import Link from 'next/link';
+import { BackButton } from '@/components/BackButton';
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useReviews } from '@/hooks/useReviews';
 
@@ -84,9 +85,12 @@ export default function Dashboard() {
         ) : (
           <>
             <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">Dashboard</h1>
-            <p className="text-slate-500 text-sm mt-1">Manage your Google Business Profile & AI Automation</p>
+          <div className="flex items-center gap-3">
+            <BackButton />
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">Dashboard</h1>
+              <p className="text-slate-500 text-sm mt-1">Manage your Google Business Profile & AI Automation</p>
+            </div>
           </div>
           <div className="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full text-sm font-bold border border-emerald-200">
             <CheckCircle2 className="w-4 h-4" /> Connected to Google

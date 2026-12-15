@@ -6,6 +6,7 @@ import { Mail, Calendar, User, Phone, AlertCircle, Lightbulb, Wrench } from "luc
 import DeleteMessageButton from "@/app/admin/messages/DeleteMessageButton";
 import MessageStatusControl from "@/app/admin/messages/MessageStatusControl";
 import { listFeedbackMessages } from "@/lib/feedbackStore";
+import { BackButton } from "@/components/BackButton";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function AdminMessagesPage() {
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
+          <BackButton />
           <div className="p-3 bg-blue-100 text-blue-600 rounded-2xl">
             <Mail className="w-6 h-6" />
           </div>

@@ -3,6 +3,7 @@
 import { useImageCompressor } from "./useImageCompressor";
 import { UploadCloud, Image as ImageIcon, Trash2, DownloadCloud, Settings, AlertCircle, CheckCircle } from "lucide-react";
 import { useCallback, useState, useEffect } from "react";
+import { BackButton } from "@/components/BackButton";
 
 // [TL-IMG-F-01: Image Compressor Premium UI]
 export default function ImageCompressorPage() {
@@ -71,13 +72,18 @@ export default function ImageCompressorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-4 md:space-y-6">
       {/* Header */}
-      <div className="text-center space-y-2 md:space-y-3 px-2">
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 leading-tight">
-          Bulk Image Compressor 
-          <span className="px-3 md:px-4 py-1 text-sm sm:text-lg md:text-2xl bg-emerald-100 text-emerald-700 rounded-full border border-emerald-200 shadow-sm mt-2 sm:mt-0">
-            100% Private
-          </span>
-        </h1>
+      <div className="text-center space-y-2 md:space-y-3 px-2 pt-2">
+        <div className="relative flex items-center justify-center px-10">
+          <div className="absolute left-0">
+            <BackButton />
+          </div>
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex flex-wrap items-center justify-center gap-2 sm:gap-3 leading-tight">
+            Bulk Image Compressor 
+            <span className="px-3 md:px-4 py-1 text-xs sm:text-lg md:text-2xl bg-emerald-100 text-emerald-700 rounded-full border border-emerald-200 shadow-sm">
+              100% Private
+            </span>
+          </h1>
+        </div>
         <p className="text-slate-500 text-sm md:text-base max-w-2xl mx-auto font-medium">
           Compress unlimited images instantly right in your browser. <br className="hidden sm:block"/> Zero server uploads. Zero file limits.
         </p>

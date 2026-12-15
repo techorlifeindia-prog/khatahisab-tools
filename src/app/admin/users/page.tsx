@@ -11,6 +11,7 @@ import DeleteButton from "./DeleteButton";
 import EditUserModal from "./EditUserModal";
 import ProPlanSettingsCard from "./ProPlanSettingsCard";
 import ToggleProButton from "./ToggleProButton";
+import { BackButton } from "@/components/BackButton";
 
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
@@ -92,6 +93,7 @@ export default async function AdminUsersPage({
     <div className="w-full space-y-3">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-100 shadow-xs">
         <div className="flex items-center gap-3">
+          <BackButton />
           <div className="p-2 bg-blue-100 text-blue-600 rounded-xl shrink-0">
             <ShieldCheck className="w-6 h-6" />
           </div>

@@ -2,6 +2,7 @@
 
 import { useWordCounter } from "./useWordCounter";
 import { Type, AlignLeft, Clock, Hash } from "lucide-react";
+import { BackButton } from "@/components/BackButton";
 
 // [TL-WORD-F-01: Word Counter Page]
 export default function WordCounterPage() {
@@ -11,6 +12,7 @@ export default function WordCounterPage() {
     <div className="max-w-6xl mx-auto space-y-8">
       {/* COMPACT App-Style Header */}
       <div className="flex flex-row items-center gap-3 sm:gap-4 mb-2 md:mb-4 mt-1">
+        <BackButton />
         <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100 shadow-sm relative">
           <Type className="w-5 h-5 sm:w-6 sm:h-6 relative z-10" strokeWidth={2.5} />
         </div>

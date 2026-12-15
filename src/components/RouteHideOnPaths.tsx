@@ -5,16 +5,20 @@ import { usePathname } from "next/navigation";
 import { ReactNode } from "react";
 
 export function RouteHideOnPaths({
-  paths,
+  paths = [],
+  exceptPaths = [],
   mobileOnly = false,
   children,
 }: {
-  paths: string[];
+  paths?: string[];
+  exceptPaths?: string[];
   mobileOnly?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  if (paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  const matchesPath = paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const matchesExcept = exceptPaths.length > 0 && !exceptPaths.includes(pathname);
+  if (matchesPath || matchesExcept) {
     if (mobileOnly) {
       return <div className="hidden lg:contents">{children}</div>;
     }
