@@ -33,6 +33,16 @@ function HomeContent() {
       badgeColor: "text-amber-700 bg-amber-100/50 border-amber-200",
     },
     {
+      title: "Data Cable Costing",
+      description: "Ready data cable per-piece cost: Roll rate, Type-C/Micro, soldering, moulding, testing & packing.",
+      icon: <Cable className="w-5 h-5 text-white" />,
+      href: "/cable-calculator?tab=ready",
+      category: "Utility",
+      color: "bg-emerald-600 shadow-emerald-600/20",
+      cardBg: "bg-emerald-50 border-emerald-200",
+      badgeColor: "text-emerald-700 bg-emerald-100/50 border-emerald-200",
+    },
+    {
       title: "Age Calculator",
       description: "Calculate your exact age in days, months, and years instantly.",
       icon: <Clock className="w-5 h-5 text-white" />,

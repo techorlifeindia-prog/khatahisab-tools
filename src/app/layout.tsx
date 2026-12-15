@@ -136,6 +136,10 @@ export default function RootLayout({
                     <div className="p-1.5 rounded-lg bg-amber-100 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0"><Cable className="w-3.5 h-3.5" /></div>
                     <span className="font-semibold text-[13px] truncate">Cable &amp; Wire Calculator</span>
                   </Link>
+                  <Link href="/cable-calculator?tab=ready" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-emerald-600 group">
+                    <div className="p-1.5 rounded-lg bg-emerald-100 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0"><Cable className="w-3.5 h-3.5" /></div>
+                    <span className="font-semibold text-[13px] truncate">Data Cable Costing</span>
+                  </Link>
                   <Link href="/pdf-magic" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-orange-600 group">
                     <div className="p-1.5 rounded-lg bg-orange-100 text-orange-600 group-hover:bg-orange-500 group-hover:text-white transition-colors shrink-0"><Crop className="w-3.5 h-3.5" /></div>
                     <span className="font-semibold text-[13px] truncate">Label Crop Pro</span>
@@ -200,7 +204,7 @@ export default function RootLayout({
               </div>
             </aside>
 
-            <main className="flex-1 min-w-0 overflow-x-hidden w-full max-w-full">
+            <main className="flex-1 min-w-0 overflow-x-clip w-full max-w-full">
               {children}
             </main>
           </div>

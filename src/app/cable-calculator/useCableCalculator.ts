@@ -14,6 +14,7 @@ import {
   formatInr,
   formatWeight,
 } from "./cableMath";
+import type { SavedReadyCablePreset } from "./dataCableMath";
 
 export interface SavedCablePreset extends CablePreset {
   isCustom?: boolean;
@@ -53,6 +54,8 @@ const DEFAULT_FACTORY_PREFS: FactoryPrefs = {
 };
 
 const FACTORY_PREF_KEYS = new Set<string>(Object.keys(DEFAULT_FACTORY_PREFS));
+
+const ADMIN_EMAILS = new Set(["techorlifeindia@gmail.com", "demo@khatahisab.in"]);
 
 function createStorageStore<T>(
   storageKey: string,
@@ -122,6 +125,13 @@ const prefsStore = createStorageStore<FactoryPrefs>(
       : DEFAULT_FACTORY_PREFS
 );
 
+const readyPresetsStore = createStorageStore<SavedReadyCablePreset[]>(
+  "khatahisab_ready_cable_presets_v1",
+  "khatahisab-ready-presets-changed",
+  [],
+  (parsed) => (Array.isArray(parsed) ? (parsed as SavedReadyCablePreset[]) : [])
+);
+
 function isSpecMatchingPreset(spec: CableSpecInput, preset: CablePreset): boolean {
   const s = preset.spec;
   if (Boolean(spec.isMixMode) !== Boolean(s.isMixMode)) return false;
@@ -161,6 +171,11 @@ export function useCableCalculator() {
     prefsStore.subscribe,
     prefsStore.getSnapshot,
     prefsStore.getServerSnapshot
+  );
+  const readyCablePresets = useSyncExternalStore(
+    readyPresetsStore.subscribe,
+    readyPresetsStore.getSnapshot,
+    readyPresetsStore.getServerSnapshot
   );
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showSwgChart, setShowSwgChart] = useState(false);
@@ -206,6 +221,7 @@ export function useCableCalculator() {
         return (await res.json()) as {
           factoryPrefs: Partial<FactoryPrefs> | null;
           customPresets: SavedCablePreset[];
+          readyCablePresets?: SavedReadyCablePreset[];
           isPro?: boolean;
         };
       })
@@ -216,8 +232,9 @@ export function useCableCalculator() {
 
         const hasCloudPrefs = Boolean(cloud.factoryPrefs);
         const cloudPresets = Array.isArray(cloud.customPresets) ? cloud.customPresets : [];
+        const cloudReadyPresets = Array.isArray(cloud.readyCablePresets) ? cloud.readyCablePresets : [];
 
-        if (hasCloudPrefs || cloudPresets.length > 0) {
+        if (hasCloudPrefs || cloudPresets.length > 0 || cloudReadyPresets.length > 0) {
           skipNextCloudSaveRef.current = true;
           if (cloud.factoryPrefs) {
             prefsStore.write({ ...DEFAULT_FACTORY_PREFS, ...cloud.factoryPrefs });
@@ -229,17 +246,31 @@ export function useCableCalculator() {
               .filter((p) => !existingCodes.has(p.code.toLowerCase()));
             presetsStore.write([...cloudPresets, ...localOnly].map((p) => ({ ...p, isCustom: true })));
           }
+          if (cloudReadyPresets.length > 0) {
+            const existingIds = new Set(cloudReadyPresets.map((p) => p.id));
+            const localOnlyReady = readyPresetsStore
+              .getSnapshot()
+              .filter((p) => !existingIds.has(p.id));
+            readyPresetsStore.write([...cloudReadyPresets, ...localOnlyReady]);
+          }
           setSyncStatus("synced");
           return;
         }
 
-        // First-time login: push existing local prefs & (if Pro) presets to MongoDB
+        // First-time login: push existing local prefs & allowed presets to MongoDB
         const currentPrefs = prefsStore.getSnapshot();
         const currentPresets = cloud.isPro ? presetsStore.getSnapshot() : [];
+        const currentReadyPresets = cloud.isPro
+          ? readyPresetsStore.getSnapshot()
+          : readyPresetsStore.getSnapshot().slice(0, 1);
         fetch("/api/cable-settings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ factoryPrefs: currentPrefs, customPresets: currentPresets }),
+          body: JSON.stringify({
+            factoryPrefs: currentPrefs,
+            customPresets: currentPresets,
+            readyCablePresets: currentReadyPresets,
+          }),
         })
           .then((r) => {
             if (!cancelled) setSyncStatus(r.ok ? "synced" : "error");
@@ -249,7 +280,10 @@ export function useCableCalculator() {
           });
       })
       .catch(() => {
-        if (!cancelled) setSyncStatus("error");
+        if (!cancelled) {
+          setSyncStatus("error");
+          refreshProStatus();
+        }
       });
 
     return () => {
@@ -273,14 +307,18 @@ export function useCableCalculator() {
       fetch("/api/cable-settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ factoryPrefs, customPresets: isPro ? customPresets : [] }),
+        body: JSON.stringify({
+          factoryPrefs,
+          customPresets: isPro ? customPresets : [],
+          readyCablePresets: isPro ? readyCablePresets : readyCablePresets.slice(0, 1),
+        }),
       })
         .then((res) => setSyncStatus(res.ok ? "synced" : "error"))
         .catch(() => setSyncStatus("error"));
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [authStatus, session?.user?.email, factoryPrefs, customPresets, isPro]);
+  }, [authStatus, session?.user?.email, factoryPrefs, customPresets, readyCablePresets, isPro]);
 
   const result = useMemo(() => calculateCableMetrics(spec), [spec]);
 
@@ -621,10 +659,15 @@ export function useCableCalculator() {
   const effectiveSyncStatus: CloudSyncStatus =
     authStatus === "authenticated" ? syncStatus : "local";
 
+  const isAdminSession = Boolean(
+    session?.user?.email && ADMIN_EMAILS.has(session.user.email.toLowerCase().trim())
+  );
+
   return {
     spec,
     result,
     customPresets,
+    readyCablePresets,
     allPresets,
     activePresetId,
     lastCustomPresetId,
@@ -632,7 +675,7 @@ export function useCableCalculator() {
     copiedSummary,
     showSwgChart,
     isLoggedIn: authStatus === "authenticated",
-    isPro: authStatus === "authenticated" && isPro,
+    isPro: authStatus === "authenticated" && (isPro || isAdminSession),
     userEmail: session?.user?.email ?? null,
     syncStatus: effectiveSyncStatus,
     refreshProStatus,
@@ -641,6 +684,13 @@ export function useCableCalculator() {
     saveCurrentAsPreset,
     updateCustomPreset,
     deleteCustomPreset,
+    saveReadyCablePreset: (preset: SavedReadyCablePreset) => {
+      const next = [preset, ...readyCablePresets.filter((p) => p.id !== preset.id)];
+      readyPresetsStore.write(next);
+    },
+    deleteReadyCablePreset: (id: string) => {
+      readyPresetsStore.write(readyCablePresets.filter((p) => p.id !== id));
+    },
     applyQuickCode,
     applyMaterialPreset,
     toggleMixMode,

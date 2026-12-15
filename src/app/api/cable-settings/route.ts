@@ -5,6 +5,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getMongoClient } from "@/lib/mongodb";
 import { getUserProStatus } from "@/lib/proPlanStore";
 import type { SavedCablePreset } from "@/app/cable-calculator/useCableCalculator";
+import type { SavedReadyCablePreset } from "@/app/cable-calculator/dataCableMath";
 
 interface FactoryPrefsPayload {
   conductorDensity: number;
@@ -26,6 +27,7 @@ interface CableUserSettingsDoc {
   userEmail: string;
   factoryPrefs: FactoryPrefsPayload | null;
   customPresets: SavedCablePreset[];
+  readyCablePresets?: SavedReadyCablePreset[];
   updatedAt: Date;
 }
 
@@ -67,6 +69,22 @@ function sanitizeCustomPresets(raw: unknown): SavedCablePreset[] {
     .map((item) => ({ ...item, isCustom: true }));
 }
 
+function sanitizeReadyPresets(raw: unknown): SavedReadyCablePreset[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is SavedReadyCablePreset => {
+      if (!item || typeof item !== "object") return false;
+      const obj = item as Record<string, unknown>;
+      return (
+        typeof obj.id === "string" &&
+        typeof obj.customerName === "string" &&
+        typeof obj.cableTitle === "string" &&
+        typeof obj.input === "object"
+      );
+    })
+    .slice(0, 200);
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.toLowerCase().trim();
@@ -89,6 +107,7 @@ export async function GET() {
     return NextResponse.json({
       factoryPrefs: doc?.factoryPrefs ?? null,
       customPresets: doc?.customPresets ?? [],
+      readyCablePresets: doc?.readyCablePresets ?? [],
       updatedAt: doc?.updatedAt ?? null,
       isPro: proStatus.isPro,
       proExpiresAt: proStatus.proExpiresAt,
@@ -114,16 +133,18 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       factoryPrefs?: unknown;
       customPresets?: unknown;
+      readyCablePresets?: unknown;
     };
 
     const factoryPrefs = sanitizeFactoryPrefs(body.factoryPrefs);
     const customPresets = sanitizeCustomPresets(body.customPresets);
+    const readyCablePresets = sanitizeReadyPresets(body.readyCablePresets);
     const updatedAt = new Date();
 
     const proStatus = await getUserProStatus(email);
-    if (customPresets.length > 0 && !proStatus.isPro) {
+    if ((customPresets.length > 0 || readyCablePresets.length > 1) && !proStatus.isPro) {
       return NextResponse.json(
-        { error: "Pro plan required to save custom cable sizes", code: "PRO_REQUIRED" },
+        { error: "Pro plan required to save more than 1 item", code: "PRO_REQUIRED" },
         { status: 403 }
       );
     }
@@ -137,6 +158,7 @@ export async function POST(request: Request) {
           userEmail: email,
           factoryPrefs,
           customPresets,
+          readyCablePresets,
           updatedAt,
         },
       },

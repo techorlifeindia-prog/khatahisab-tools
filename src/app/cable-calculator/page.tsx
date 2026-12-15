@@ -1,8 +1,9 @@
 // [TL-CABLE-F-PG: Cable Factory Calculator Page]
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Cable,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
+import DataCableAssemblyView from "./DataCableAssemblyView";
 import {
   CABLE_PRESETS,
   CONDUCTOR_PRESETS,
@@ -305,11 +307,23 @@ function StrandMixSection({
   );
 }
 
-export default function CableCalculatorPage() {
+function CableCalculatorInner() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "ready" ? "ready" : "raw";
+  const [workspaceTab, setWorkspaceTab] = useState<"raw" | "ready">(initialTab);
+
+  const switchWorkspaceTab = (nextTab: "raw" | "ready") => {
+    setWorkspaceTab(nextTab);
+    if (typeof window !== "undefined") {
+      const nextUrl = nextTab === "ready" ? "/cable-calculator?tab=ready" : "/cable-calculator";
+      window.history.replaceState(null, "", nextUrl);
+    }
+  };
   const {
     spec,
     result,
     customPresets,
+    readyCablePresets,
     allPresets,
     activePresetId,
     lastCustomPresetId,
@@ -326,6 +340,8 @@ export default function CableCalculatorPage() {
     saveCurrentAsPreset,
     updateCustomPreset,
     deleteCustomPreset,
+    saveReadyCablePreset,
+    deleteReadyCablePreset,
     applyQuickCode,
     applyMaterialPreset,
     toggleMixMode,
@@ -398,7 +414,7 @@ export default function CableCalculatorPage() {
 
   return (
     <div className="w-full max-w-6xl mx-auto px-0 pb-8">
-      <div className="sm:bg-white sm:rounded-[24px] sm:border sm:border-slate-200/90 sm:shadow-[0_10px_35px_rgb(15,23,42,0.06)] sm:relative sm:overflow-hidden sm:mt-0.5">
+      <div className="sm:bg-white sm:rounded-[24px] sm:border sm:border-slate-200/90 sm:shadow-[0_10px_35px_rgb(15,23,42,0.06)] sm:relative sm:overflow-x-clip sm:mt-0.5">
         <div className="hidden sm:block absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 via-blue-600 to-emerald-500" />
 
         <div className="sm:p-3.5 lg:p-4 space-y-2.5">
@@ -447,6 +463,46 @@ export default function CableCalculatorPage() {
             </div>
           </div>
 
+          {/* [TL-CABLE-F-PG-02B: 2-Mode Switcher — Raw Wire vs Ready Data Cable Assembly] */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => switchWorkspaceTab("raw")}
+              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-black transition-all ${
+                workspaceTab === "raw"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              1. Raw Cable (₹/Meter)
+            </button>
+            <button
+              type="button"
+              onClick={() => switchWorkspaceTab("ready")}
+              className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1.5 ${
+                workspaceTab === "ready"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>2. Ready Data Cable (₹/Pc)</span>
+            </button>
+          </div>
+
+          {workspaceTab === "ready" ? (
+            <DataCableAssemblyView
+              autoWireRatePerMeter={result.per1m.totalCost}
+              autoBundleLengthMeters={spec.bundleLengthMeters}
+              rawCableLabel={`${currentCodeLabel} • ${spec.outerOdMm}mm OD`}
+              isLoggedIn={isLoggedIn}
+              isPro={isPro}
+              savedPresets={readyCablePresets}
+              onSavePreset={saveReadyCablePreset}
+              onDeletePreset={deleteReadyCablePreset}
+              onRequirePro={() => setShowProModal(true)}
+            />
+          ) : (
+            <>
           {/* [TL-CABLE-F-PG-03: Smart Category Filter + Single-Select Preset Dropdown + Add/Update] */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -1229,6 +1285,8 @@ export default function CableCalculatorPage() {
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -1238,5 +1296,13 @@ export default function CableCalculatorPage() {
         onUpgraded={refreshProStatus}
       />
     </div>
+  );
+}
+
+export default function CableCalculatorPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-sm font-semibold text-slate-400">Loading Calculator...</div>}>
+      <CableCalculatorInner />
+    </Suspense>
   );
 }
