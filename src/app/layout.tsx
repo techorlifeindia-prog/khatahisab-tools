@@ -176,10 +176,10 @@ export default function RootLayout({
                     <div className="p-1.5 rounded-lg bg-indigo-100 text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors shrink-0"><Mail className="w-3.5 h-3.5" /></div>
                     <span className="font-semibold text-[13px] truncate">Inbox</span>
                   </Link>
-                  <a href="https://vercel.com/khata-hisab-s-projects/khatahisab-tools/analytics" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
+                  <Link href="/admin/analytics" className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white hover:shadow-sm border border-transparent hover:border-slate-100 transition-all text-slate-600 hover:text-blue-600 group">
                     <div className="p-1.5 rounded-lg bg-blue-100 text-blue-600 group-hover:bg-blue-500 group-hover:text-white transition-colors shrink-0"><BarChart3 className="w-3.5 h-3.5" /></div>
                     <span className="font-semibold text-[13px] truncate">View Analytics</span>
-                  </a>
+                  </Link>
                 </nav>
 
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-2 mt-5">Categories</h3>

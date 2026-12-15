@@ -967,8 +967,8 @@ export default function DataCableAssemblyView({
 
             <div className="grid grid-cols-3 gap-1.5 items-end">
               <div className="min-w-0">
-                <div className="flex items-center justify-between gap-1 mb-0.5 max-w-[82px] sm:max-w-[90px]">
-                  <span className="text-[10px] font-bold text-slate-500 truncate">Cut</span>
+                <div className="flex items-center justify-between gap-1 mb-0.5">
+                  <span className="text-[10px] font-bold text-slate-500 shrink-0">Cut</span>
                   <select
                     value={LENGTH_PRESETS.some((p) => p.mm === input.cuttingLengthMm) ? String(input.cuttingLengthMm) : "custom"}
                     onChange={(e) => {
