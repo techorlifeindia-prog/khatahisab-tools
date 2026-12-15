@@ -5,6 +5,7 @@ export type CableSourceMode = "roll" | "auto_wire";
 export interface SavedReadyCablePreset {
   id: string;
   customerName: string;
+  customerMobile?: string;
   cableTitle: string;
   wireSpec?: string;
   color?: string;

@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { Check, Copy, Crown, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { Check, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
 import { formatInr } from "./cableMath";
 import {
@@ -16,6 +16,20 @@ import {
 } from "./dataCableMath";
 
 const STORAGE_KEY = "kh_data_cable_assembly_v1";
+
+function normalizeWaPhone(raw?: string): string {
+  const digits = (raw ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length >= 11) return digits;
+  return "";
+}
+
+function toTitleCase(str: string): string {
+  return str
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
 let cachedParsed: DataCableAssemblyInput = DEFAULT_DATA_CABLE_INPUT;
@@ -360,6 +374,9 @@ export default function DataCableAssemblyView({
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [isEditingInCalc, setIsEditingInCalc] = useState(false);
   const [customerNameInput, setCustomerNameInput] = useState("");
+  const [customerMobileInput, setCustomerMobileInput] = useState("");
+  const [isEditingPartyPhone, setIsEditingPartyPhone] = useState(false);
+  const [partyPhoneDraft, setPartyPhoneDraft] = useState("");
   const [itemNameInput, setItemNameInput] = useState("");
 
   const result = useMemo(
@@ -387,6 +404,10 @@ export default function DataCableAssemblyView({
   const filteredSaved = useMemo(
     () => (partyFilter === "all" ? visibleSaved : visibleSaved.filter((p) => p.customerName === partyFilter)),
     [visibleSaved, partyFilter]
+  );
+  const activePartyMobile = useMemo(
+    () => filteredSaved.find((p) => p.customerMobile?.trim())?.customerMobile?.trim() ?? "",
+    [filteredSaved]
   );
 
   const activeSaved = visibleSaved.find((p) => p.id === selectedPresetId) ?? null;
@@ -442,6 +463,7 @@ export default function DataCableAssemblyView({
       onSavePreset({
         id,
         customerName: partyFilter,
+        ...(activePartyMobile ? { customerMobile: activePartyMobile } : {}),
         cableTitle: itemNameInput.trim() || autoTitle,
         wireSpec,
         color,
@@ -456,6 +478,7 @@ export default function DataCableAssemblyView({
       return;
     }
     setCustomerNameInput("");
+    setCustomerMobileInput("");
     setShowSaveForm((p) => !p);
   };
 
@@ -465,7 +488,8 @@ export default function DataCableAssemblyView({
       onRequirePro();
       return;
     }
-    const customerName = customerNameInput.trim();
+    const customerName = toTitleCase(customerNameInput);
+    const customerMobile = customerMobileInput.trim();
     const wireSpec = (input.wireSpec || rawCableLabel).trim();
     const color = (input.color || "Red").trim();
     if (!customerName) return;
@@ -475,6 +499,7 @@ export default function DataCableAssemblyView({
     const preset: SavedReadyCablePreset = {
       id,
       customerName,
+      ...(customerMobile ? { customerMobile } : {}),
       cableTitle,
       wireSpec,
       color,
@@ -498,9 +523,12 @@ export default function DataCableAssemblyView({
     if (items.length === 0) return;
     const lines = [
       `Rate List — ${targetName}`,
-      ...items.map(
-        (it, i) => `${i + 1}. ${it.cableTitle} (${defaultSpecTitle.split(" (")[0]}) => ${formatInr(it.quotedPrice)}/pc`
-      ),
+      ...items.map((it, i) => {
+        const g = typeof it.input?.gstPct === "number" ? it.input.gstPct : 18;
+        const withG = it.quotedPrice * (1 + g / 100);
+        const gstPart = g > 0 ? ` (+${g}% GST: ${formatInr(withG)})` : "";
+        return `${i + 1}. ${it.cableTitle} (${defaultSpecTitle.split(" (")[0]}) => ${formatInr(it.quotedPrice)}/pc${gstPart}`;
+      }),
     ];
     navigator.clipboard.writeText(lines.join("\n")).then(() => {
       setCopiedPartyList(true);
@@ -630,7 +658,7 @@ export default function DataCableAssemblyView({
                 const count = visibleSaved.filter((p) => p.customerName === name).length;
                 return (
                   <option key={name} value={name}>
-                    👤 {name} ({count})
+                    👤 {toTitleCase(name)} ({count})
                   </option>
                 );
               })}
@@ -721,7 +749,7 @@ export default function DataCableAssemblyView({
         {showSaveForm && isLoggedIn && (
           <form
             onSubmit={handleSaveCustomerCable}
-            className="p-2 rounded-xl bg-amber-50/80 border border-amber-200 flex items-center gap-1.5"
+            className="p-2 rounded-xl bg-amber-50/80 border border-amber-200 flex flex-wrap items-center gap-1.5"
           >
             <input
               type="text"
@@ -730,8 +758,15 @@ export default function DataCableAssemblyView({
               autoFocus
               value={customerNameInput}
               onChange={(e) => setCustomerNameInput(e.target.value)}
-              placeholder="Customer / Party Name (e.g. Banty Bhai, Jaipur)"
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-slate-900"
+              placeholder="Party Name (e.g. Banty Bhai, Jaipur)"
+              className="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-slate-900"
+            />
+            <input
+              type="tel"
+              value={customerMobileInput}
+              onChange={(e) => setCustomerMobileInput(e.target.value)}
+              placeholder="WhatsApp No (Optional)"
+              className="w-36 sm:w-40 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-slate-900"
             />
             <datalist id="kh-party-names">
               {customerNames.map((n) => (
@@ -759,10 +794,69 @@ export default function DataCableAssemblyView({
       {/* Clean Party Rate List View (when a Party is selected) */}
       {showPartyListOnly ? (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-          <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-slate-600">
-              {filteredSaved.length} Saved {filteredSaved.length === 1 ? "Item" : "Items"}
-            </span>
+          <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+              <span className="text-xs font-extrabold text-slate-600">
+                {filteredSaved.length} Saved {filteredSaved.length === 1 ? "Item" : "Items"}
+              </span>
+              {isEditingPartyPhone ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const cleaned = partyPhoneDraft.trim();
+                    for (const it of filteredSaved) {
+                      onSavePreset({
+                        ...it,
+                        customerMobile: cleaned || undefined,
+                        updatedAt: new Date().toISOString(),
+                      });
+                    }
+                    setIsEditingPartyPhone(false);
+                  }}
+                  className="inline-flex items-center gap-1"
+                >
+                  <input
+                    type="tel"
+                    autoFocus
+                    value={partyPhoneDraft}
+                    onChange={(e) => setPartyPhoneDraft(e.target.value)}
+                    placeholder="10-digit WhatsApp No"
+                    className="w-32 px-2 py-1 rounded-lg border border-emerald-300 bg-white text-[11px] font-bold text-slate-900 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingPartyPhone(false)}
+                    className="p-1 text-slate-400 hover:text-slate-700"
+                    aria-label="Cancel phone edit"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPartyPhoneDraft(activePartyMobile);
+                    setIsEditingPartyPhone(true);
+                  }}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                    activePartyMobile
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                      : "bg-white border-slate-200 text-slate-500 hover:text-emerald-700 hover:border-emerald-200"
+                  }`}
+                  title="Set WhatsApp number for direct 1-tap share"
+                >
+                  <Phone className="w-3 h-3" />
+                  <span>{activePartyMobile || "+ WhatsApp No"}</span>
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -781,7 +875,7 @@ export default function DataCableAssemblyView({
             </button>
           </div>
 
-          <div className="divide-y divide-slate-100 h-[290px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[580px] overflow-y-auto">
             {filteredSaved.map((item) => {
               const aName =
                 item.input?.sideAPresetId === "custom"
@@ -791,6 +885,8 @@ export default function DataCableAssemblyView({
                 item.input?.sideBPresetId === "custom"
                   ? item.input.sideBLabel?.trim() || "Custom Connector"
                   : allSideBPresets.find((x) => x.id === item.input?.sideBPresetId)?.label ?? "Connector";
+              const itemGstPct = typeof item.input?.gstPct === "number" ? item.input.gstPct : 18;
+              const itemWithGst = item.quotedPrice * (1 + itemGstPct / 100);
               return (
               <div
                 key={item.id}
@@ -804,16 +900,53 @@ export default function DataCableAssemblyView({
                     {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <div className="text-right mr-1">
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="text-right">
                     <div className="text-[9px] font-bold uppercase text-emerald-700">Quote</div>
                     <div className="text-xs sm:text-sm font-black text-emerald-700">
                       {formatInr(item.quotedPrice)}
                     </div>
                   </div>
+                  <div className="text-right px-2 py-0.5 rounded-lg bg-blue-50/80 border border-blue-100">
+                    <div className="text-[8px] font-bold uppercase text-blue-700 whitespace-nowrap">
+                      Incl. {itemGstPct}% GST
+                    </div>
+                    <div className="text-xs sm:text-sm font-black text-blue-700">
+                      {formatInr(itemWithGst)}
+                    </div>
+                  </div>
                   <ActionMenu
                     ariaLabel={`Actions for ${item.cableTitle}`}
                     items={[
+                      {
+                        label: "WhatsApp",
+                        icon: (
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="w-3.5 h-3.5 text-[#25D366] fill-current shrink-0"
+                            aria-hidden="true"
+                          >
+                            <path d="M12.03 2a9.95 9.95 0 0 0-8.6 14.95L2 22l5.2-1.36A9.95 9.95 0 1 0 12.03 2Zm5.8 14.12c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-3 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.66.5.24.59.82 2.04.89 2.19.07.15.12.32.02.52-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38Z" />
+                          </svg>
+                        ),
+                        onClick: () => {
+                          const lines = [
+                            `*Data Cable Quote — ${toTitleCase(item.customerName)}*`,
+                            `• Item: ${item.cableTitle}`,
+                            `• Connectors: ${aName} → ${bName}`,
+                            `• Rate: ${formatInr(item.quotedPrice)}/pc`,
+                            ...(itemGstPct > 0
+                              ? [`• With ${itemGstPct}% GST: ${formatInr(itemWithGst)}/pc`]
+                              : []),
+                          ];
+                          const waPhone = normalizeWaPhone(item.customerMobile || activePartyMobile);
+                          window.open(
+                            `https://wa.me/${waPhone}?text=${encodeURIComponent(lines.join("\n"))}`,
+                            "_blank",
+                            "noopener,noreferrer"
+                          );
+                        },
+                      },
                       {
                         label: "Edit",
                         icon: <Pencil className="w-3.5 h-3.5" />,
