@@ -72,12 +72,12 @@ export default function ImageCompressorPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-4 md:space-y-6">
       {/* Header */}
-      <div className="text-center space-y-2 md:space-y-3 px-2 pt-2">
-        <div className="relative flex items-center justify-center px-10">
-          <div className="absolute left-0">
+      <div className="text-left sm:text-center space-y-2 md:space-y-3 px-2 pt-2">
+        <div className="relative flex items-center justify-start sm:justify-center gap-2.5 sm:gap-0 sm:px-10">
+          <div className="sm:absolute sm:left-0 shrink-0">
             <BackButton />
           </div>
-          <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex flex-wrap items-center justify-center gap-2 sm:gap-3 leading-tight">
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex flex-wrap items-center justify-start sm:justify-center gap-2 sm:gap-3 leading-tight">
             Bulk Image Compressor 
             <span className="px-3 md:px-4 py-1 text-xs sm:text-lg md:text-2xl bg-emerald-100 text-emerald-700 rounded-full border border-emerald-200 shadow-sm">
               100% Private

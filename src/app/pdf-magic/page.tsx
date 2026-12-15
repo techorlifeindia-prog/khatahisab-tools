@@ -219,16 +219,16 @@ export default function PdfMagicPage() {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-6 md:space-y-8 overflow-hidden px-2">
       {/* Header */}
-      <div className="text-center space-y-3 md:space-y-4 pt-4">
-        <div className="relative flex items-center justify-center px-10">
-          <div className="absolute left-0">
+      <div className="text-left sm:text-center space-y-2 sm:space-y-3 md:space-y-4 pt-2 sm:pt-4">
+        <div className="relative flex items-center justify-start sm:justify-center gap-2.5 sm:gap-0 sm:px-10">
+          <div className="sm:absolute sm:left-0 shrink-0">
             <BackButton />
           </div>
-          <div className="flex items-center justify-center gap-3 sm:gap-4">
-            <div className="inline-flex items-center justify-center p-2.5 sm:p-4 bg-gradient-to-br from-rose-500 to-purple-600 rounded-xl sm:rounded-3xl shadow-lg shadow-purple-500/20">
-              <Wand2 className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
+          <div className="flex items-center justify-start sm:justify-center gap-2.5 sm:gap-4">
+            <div className="inline-flex items-center justify-center p-2 sm:p-4 bg-gradient-to-br from-rose-500 to-purple-600 rounded-xl sm:rounded-3xl shadow-lg shadow-purple-500/20">
+              <Wand2 className="w-5 h-5 sm:w-10 sm:h-10 text-white" />
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-800">
+            <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-800">
               PDF Magic <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-purple-600">Pro</span>
             </h1>
           </div>

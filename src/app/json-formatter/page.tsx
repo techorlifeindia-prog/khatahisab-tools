@@ -34,12 +34,12 @@ export default function JsonFormatterPage() {
   return (
     <div className="w-full max-w-7xl mx-auto space-y-4 md:space-y-6 overflow-hidden px-1">
       {/* Header */}
-      <div className="text-center space-y-4 relative pt-2">
-        <div className="relative flex items-center justify-center px-10">
-          <div className="absolute left-0">
+      <div className="text-left sm:text-center space-y-2 sm:space-y-4 relative pt-2">
+        <div className="relative flex items-center justify-start sm:justify-center gap-2.5 sm:gap-0 sm:px-10">
+          <div className="sm:absolute sm:left-0 shrink-0">
             <BackButton />
           </div>
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex items-center justify-center gap-2">
+          <h1 className="text-xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
             JSON Formatter <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Pro</span>
           </h1>
         </div>

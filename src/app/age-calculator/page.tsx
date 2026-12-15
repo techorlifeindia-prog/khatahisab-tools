@@ -26,18 +26,18 @@ function AgeCalculatorContent() {
   }, [dob, currentDate]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto overflow-hidden px-2 pb-10">
+    <div className="w-full max-w-4xl mx-auto overflow-hidden px-0 sm:px-2 pb-10">
       
       {/* Main App Card */}
-      <div className="bg-white rounded-[24px] border border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.06)] relative overflow-hidden mt-4 md:mt-6">
+      <div className="bg-white rounded-b-[24px] sm:rounded-[24px] border-b border-x-0 sm:border border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.06)] relative overflow-hidden mt-0 sm:mt-4 md:mt-6">
         
-        {/* Top Gradient Bar */}
-        <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-500 via-blue-500 to-sky-500"></div>
+        {/* Top Gradient Bar (desktop card accent) */}
+        <div className="hidden sm:block absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-indigo-500 via-blue-500 to-sky-500"></div>
 
         <div className="p-4 sm:p-5 md:p-6 relative z-10">
           
           {/* Share Button (Top Right) */}
-          <div className="absolute top-4 right-4 sm:top-5 sm:right-5">
+          <div className="absolute top-3.5 right-4 sm:top-5 sm:right-5">
             <ShareButton 
               title="Age Calculator - Find your exact age in seconds!" 
               text="⏳ Check out this superfast age calculator that calculates your exact age in years, months, days, hours, and even seconds! 👇"
@@ -46,7 +46,7 @@ function AgeCalculatorContent() {
           </div>
 
           {/* COMPACT App-Style Header */}
-          <div className="flex items-center gap-3 sm:gap-4 mb-6 md:mb-8 mt-1 pr-16">
+          <div className="flex items-center gap-3 sm:gap-4 mb-6 md:mb-8 pr-14">
             <BackButton />
             <div className="flex-shrink-0 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shadow-sm">
               <Clock className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={2.5} />
