@@ -126,7 +126,8 @@ export default function RootLayout({
 
           {/* Main Content Area (no z-index stacking context so tool modals stay above Footer) */}
           <div className="flex-1 w-full px-[3px] pt-0 pb-2 md:py-2 relative flex gap-[3px] md:gap-1.5 lg:gap-2">
-            {/* Left Sidebar - Quick Links */}
+            {/* Left Sidebar - Quick Links (hidden on dedicated /supervisor board) */}
+            <RouteHideOnPaths paths={["/supervisor"]}>
             <aside className="hidden lg:block lg:w-60 xl:w-64 shrink-0">
               <div className="sticky top-20 bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-3 xl:p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                 <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-2">Featured Tools</h3>
@@ -206,6 +207,7 @@ export default function RootLayout({
                 </nav>
               </div>
             </aside>
+            </RouteHideOnPaths>
 
             <main className="flex-1 min-w-0 overflow-x-clip w-full max-w-full">
               {children}

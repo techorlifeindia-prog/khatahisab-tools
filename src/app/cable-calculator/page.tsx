@@ -1,9 +1,10 @@
 // [TL-CABLE-F-PG: Cable Factory Calculator Page]
 "use client";
 
-import { Suspense, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   ArrowLeft,
   Cable,
@@ -312,6 +313,15 @@ function StrandMixSection({
 }
 
 function CableCalculatorInner() {
+  const router = useRouter();
+  const { data: session } = useSession();
+  const isSupervisorRole = (session?.user as { role?: string } | undefined)?.role === "supervisor";
+  useEffect(() => {
+    if (isSupervisorRole) {
+      router.replace("/supervisor");
+    }
+  }, [isSupervisorRole, router]);
+
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const initialTab: "raw" | "ready" | "orders" =
@@ -426,6 +436,14 @@ function CableCalculatorInner() {
       ? [{ label: "Labour", pct: result.overheadCostSharePct, colorClass: "bg-emerald-500" }]
       : []),
   ];
+
+  if (isSupervisorRole) {
+    return (
+      <div className="py-16 text-center text-xs font-bold text-slate-400">
+        Opening Supervisor Board...
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-6xl mx-auto px-0 pb-8">
