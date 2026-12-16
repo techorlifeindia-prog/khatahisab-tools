@@ -308,10 +308,13 @@ export default function DataCableAssemblyView({
     savedPartyFilter !== "all" && customerNames.includes(savedPartyFilter)
       ? savedPartyFilter
       : "all";
-  const filteredSaved = useMemo(
-    () => (partyFilter === "all" ? visibleSaved : visibleSaved.filter((p) => p.customerName === partyFilter)),
-    [visibleSaved, partyFilter]
-  );
+  const filteredSaved = useMemo(() => {
+    const list =
+      partyFilter === "all" ? visibleSaved : visibleSaved.filter((p) => p.customerName === partyFilter);
+    return [...list].sort((a, b) =>
+      a.cableTitle.localeCompare(b.cableTitle, undefined, { sensitivity: "base", numeric: true })
+    );
+  }, [visibleSaved, partyFilter]);
   const activePartyMobile = useMemo(
     () => filteredSaved.find((p) => p.customerMobile?.trim())?.customerMobile?.trim() ?? "",
     [filteredSaved]
@@ -423,7 +426,11 @@ export default function DataCableAssemblyView({
   const handleCopyPartyRateList = () => {
     const targetName = activeSaved?.customerName || (partyFilter !== "all" ? partyFilter : "");
     if (!targetName) return;
-    const items = visibleSaved.filter((p) => p.customerName === targetName);
+    const items = visibleSaved
+      .filter((p) => p.customerName === targetName)
+      .sort((a, b) =>
+        a.cableTitle.localeCompare(b.cableTitle, undefined, { sensitivity: "base", numeric: true })
+      );
     if (items.length === 0) return;
     const lines = [
       `Rate List — ${targetName}`,
