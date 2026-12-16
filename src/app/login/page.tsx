@@ -3,7 +3,7 @@
 
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 function LoginCard() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") || "/";
   const authError = searchParams.get("error");
@@ -24,17 +25,36 @@ function LoginCard() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [credError, setCredError] = useState("");
   const [loadingMode, setLoadingMode] = useState<"google" | "credentials" | null>(null);
 
   const handleCredentialsLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCredError("");
     setLoadingMode("credentials");
-    await signIn("credentials", {
+    const res = await signIn("credentials", {
       email: email.trim(),
       password,
-      callbackUrl,
+      redirect: false,
     });
-    setLoadingMode(null);
+    if (res?.error) {
+      setCredError("Invalid Email / Staff ID or password (or Pro plan expired).");
+      setLoadingMode(null);
+      return;
+    }
+    try {
+      const sessRes = await fetch("/api/auth/session");
+      const sess = (await sessRes.json()) as { user?: { role?: string } };
+      if (sess?.user?.role === "supervisor") {
+        router.push("/supervisor");
+        router.refresh();
+        return;
+      }
+    } catch {
+      // Fallback to callbackUrl
+    }
+    router.push(callbackUrl);
+    router.refresh();
   };
 
   const handleGoogleLogin = () => {
@@ -62,9 +82,9 @@ function LoginCard() {
             </p>
           </div>
 
-          {authError && (
+          {(authError || credError) && (
             <div className="px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 text-center">
-              Invalid email or login failed. Please try again.
+              {credError || "Invalid email or login failed. Please try again."}
             </div>
           )}
 
@@ -94,25 +114,25 @@ function LoginCard() {
               <div className="w-full border-t border-slate-200" />
             </div>
             <div className="relative flex justify-center text-xs font-bold uppercase tracking-wider">
-              <span className="px-3 bg-white text-slate-400">Or with email</span>
+              <span className="px-3 bg-white text-slate-400">Or with Email / Staff ID</span>
             </div>
           </div>
 
-          {/* Email & Password Form */}
+          {/* Email / Staff ID & Password Form */}
           <form className="space-y-3.5" onSubmit={handleCredentialsLogin}>
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Email Address
+                Email or Staff ID
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  type="email"
+                  type="text"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all"
-                  placeholder="you@example.com"
+                  placeholder="you@example.com or sup_ram"
                 />
               </div>
             </div>

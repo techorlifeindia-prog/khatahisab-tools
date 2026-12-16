@@ -28,6 +28,7 @@ import ActionMenu from "@/components/ActionMenu";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
 import DataCableAssemblyView from "./DataCableAssemblyView";
 import ProductionOrdersView from "./ProductionOrdersView";
+import SupervisorStaffModal from "./SupervisorStaffModal";
 import {
   CABLE_PRESETS,
   CONDUCTOR_PRESETS,
@@ -372,6 +373,7 @@ function CableCalculatorInner() {
   const [quickCodeInput, setQuickCodeInput] = useState("");
   const [quickCodeError, setQuickCodeError] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
+  const [showStaffModal, setShowStaffModal] = useState(false);
 
   const categoryFilter = useSyncExternalStore(
     subscribeCategory,
@@ -552,6 +554,14 @@ function CableCalculatorInner() {
               orders={productionOrders}
               onSaveOrder={saveProductionOrder}
               onDeleteOrder={deleteProductionOrder}
+              isPro={isPro}
+              onOpenStaffModal={() => {
+                if (!isLoggedIn || !isPro) {
+                  setShowProModal(true);
+                } else {
+                  setShowStaffModal(true);
+                }
+              }}
             />
           ) : workspaceTab === "ready" ? (
             <DataCableAssemblyView
@@ -1364,6 +1374,10 @@ function CableCalculatorInner() {
         onClose={() => setShowProModal(false)}
         onUpgraded={refreshProStatus}
       />
+
+      {showStaffModal && (
+        <SupervisorStaffModal onClose={() => setShowStaffModal(false)} />
+      )}
     </div>
   );
 }

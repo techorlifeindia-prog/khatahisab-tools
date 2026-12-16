@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Crown,
   Play,
   RotateCcw,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { ProductionOrder, ProductionOrderStatus } from "./dataCableMath";
@@ -24,10 +26,16 @@ export default function ProductionOrdersView({
   orders,
   onSaveOrder,
   onDeleteOrder,
+  supervisorMode = false,
+  isPro = false,
+  onOpenStaffModal,
 }: {
   orders: ProductionOrder[];
   onSaveOrder: (order: ProductionOrder) => void;
   onDeleteOrder: (id: string) => void;
+  supervisorMode?: boolean;
+  isPro?: boolean;
+  onOpenStaffModal?: () => void;
 }) {
   const [filter, setFilter] = useState<"active" | ProductionOrderStatus | "all">("active");
   const [zoomOrder, setZoomOrder] = useState<ProductionOrder | null>(null);
@@ -109,25 +117,42 @@ export default function ProductionOrdersView({
         </div>
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        {STATUS_TABS.map((t) => {
-          const active = filter === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setFilter(t.key)}
-              className={`px-3 py-1.5 rounded-full text-xs font-extrabold border whitespace-nowrap transition-colors ${
-                active
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+      {/* Filter Pills + Supervisor Account Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {STATUS_TABS.map((t) => {
+            const active = filter === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setFilter(t.key)}
+                className={`px-3 py-1.5 rounded-full text-xs font-extrabold border whitespace-nowrap transition-colors ${
+                  active
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        {!supervisorMode && onOpenStaffModal && (
+          <button
+            type="button"
+            onClick={onOpenStaffModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-extrabold text-blue-800 shrink-0"
+          >
+            {!isPro ? <Crown className="w-3.5 h-3.5 text-amber-500" /> : <Users className="w-3.5 h-3.5" />}
+            <span>Supervisor Login</span>
+            {!isPro && (
+              <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-1.5 rounded-full">
+                PRO
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Orders List */}
@@ -327,28 +352,29 @@ export default function ProductionOrdersView({
                         </button>
                       )}
 
-                      {confirmDeleteId === order.id ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDeleteOrder(order.id);
-                            setConfirmDeleteId(null);
-                          }}
-                          className="px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold"
-                        >
-                          Confirm?
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(order.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                          title="Delete Order"
-                          aria-label="Delete Order"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      {!supervisorMode &&
+                        (confirmDeleteId === order.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteOrder(order.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-2 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold"
+                          >
+                            Confirm?
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(order.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                            title="Delete Order"
+                            aria-label="Delete Order"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        ))}
                     </div>
                   </div>
 
