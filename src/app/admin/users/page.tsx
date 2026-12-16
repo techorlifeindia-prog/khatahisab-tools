@@ -3,14 +3,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import clientPromise from "@/lib/mongodb";
 import { ObjectId } from "mongodb";
-import { Mail, Phone, ShieldCheck, Trash2, Calendar, Shield, Power, Edit2, CheckCircle2, XCircle, MoreVertical } from "lucide-react";
+import { Mail, Phone, ShieldCheck, Calendar, Shield, CheckCircle2, XCircle } from "lucide-react";
 import SearchForm from "./SearchForm";
 import Pagination from "./Pagination";
-import Link from "next/link";
-import DeleteButton from "./DeleteButton";
-import EditUserModal from "./EditUserModal";
 import ProPlanSettingsCard from "./ProPlanSettingsCard";
 import ToggleProButton from "./ToggleProButton";
+import UserActionsMenu from "./UserActionsMenu";
 import { BackButton } from "@/components/BackButton";
 
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -185,6 +183,8 @@ export default async function AdminUsersPage({
                         <ToggleProButton
                           userId={user._id.toString()}
                           isPro={user.plan === "pro"}
+                          userEmail={typeof user.email === "string" ? user.email : undefined}
+                          proExpiresAt={typeof user.proExpiresAt === "string" ? user.proExpiresAt : null}
                         />
                       )}
                     </td>
@@ -204,53 +204,18 @@ export default async function AdminUsersPage({
                         {joinedDate}
                       </div>
                     </td>
-                    <td className="p-4 text-right relative">
+                    <td className="p-4 text-right">
                       {!isAdmin && (
-                        <div className="relative inline-block text-left z-20">
-                          <button 
-                            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors peer focus:outline-none"
-                            title="Actions"
-                          >
-                            <MoreVertical className="w-5 h-5" />
-                          </button>
-                          
-                          {/* 3-dot Dropdown Menu */}
-                          <div className="absolute right-0 top-full mt-1 w-36 bg-white rounded-2xl border border-slate-100 shadow-xl opacity-0 invisible peer-focus:opacity-100 peer-focus:visible hover:opacity-100 hover:visible transition-all flex flex-col p-1.5 gap-1">
-                            
-                            {/* Edit Button */}
-                            <EditUserModal 
-                              user={{
-                                _id: user._id.toString(),
-                                name: user.name || "",
-                                email: user.email || "",
-                                mobile: user.mobile || ""
-                              }} 
-                            />
-
-                            {/* Active / Deactive Toggle Button */}
-                            <form action={toggleUserStatus}>
-                              <input type="hidden" name="userId" value={user._id.toString()} />
-                              <input type="hidden" name="currentStatus" value={status} />
-                              <button 
-                                type="submit"
-                                className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-xl transition-colors ${
-                                  isInactive 
-                                    ? 'text-emerald-600 hover:bg-emerald-50' 
-                                    : 'text-amber-600 hover:bg-amber-50'
-                                }`}
-                              >
-                                <Power className="w-4 h-4" />
-                                <span>{isInactive ? "Activate" : "Suspend"}</span>
-                              </button>
-                            </form>
-
-                            <div className="h-px bg-slate-100 my-0.5 mx-2"></div>
-
-                            {/* Delete Button */}
-                            <DeleteButton userId={user._id.toString()} />
-
-                          </div>
-                        </div>
+                        <UserActionsMenu
+                          user={{
+                            _id: user._id.toString(),
+                            name: user.name || "",
+                            email: user.email || "",
+                            mobile: user.mobile || "",
+                            isInactive,
+                          }}
+                          toggleUserStatus={toggleUserStatus}
+                        />
                       )}
                     </td>
                   </tr>

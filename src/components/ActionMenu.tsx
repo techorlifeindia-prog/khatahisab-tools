@@ -3,7 +3,8 @@
 
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, MoreVertical } from "lucide-react";
+import { MoreVertical } from "lucide-react";
+import ConfirmDialog from "./ConfirmDialog";
 
 export interface ActionMenuItem {
   label: string;
@@ -124,43 +125,19 @@ export default function ActionMenu({
           document.body
         )}
 
-      {pendingConfirm && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-xs bg-white rounded-2xl border border-slate-200 shadow-2xl p-4 space-y-3">
-            <div className="flex items-start gap-2.5">
-              <div className="p-2 rounded-xl bg-red-50 text-red-600 shrink-0">
-                <AlertTriangle className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-black text-slate-900">Confirm Delete</div>
-                <div className="text-xs font-semibold text-slate-600 mt-0.5 break-words">
-                  {pendingConfirm.confirmText}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setPendingConfirm(null)}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const action = pendingConfirm.onClick;
-                  setPendingConfirm(null);
-                  action();
-                }}
-                className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-extrabold text-white"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={Boolean(pendingConfirm)}
+        title={`Confirm ${pendingConfirm?.label || "Action"}`}
+        message={pendingConfirm?.confirmText || ""}
+        confirmLabel={pendingConfirm?.label || "Confirm"}
+        variant={pendingConfirm?.danger ? "danger" : "success"}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          const action = pendingConfirm?.onClick;
+          setPendingConfirm(null);
+          action?.();
+        }}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { ClipboardList, X } from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
 import { ProductionOrder, SavedReadyCablePreset } from "./dataCableMath";
 
 export default function CreateOrderModal({
@@ -49,8 +50,9 @@ export default function CreateOrderModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
       onClick={onClose}
     >
       <form
@@ -139,5 +141,6 @@ export default function CreateOrderModal({
         </div>
       </form>
     </div>
+    </ModalPortal>
   );
 }

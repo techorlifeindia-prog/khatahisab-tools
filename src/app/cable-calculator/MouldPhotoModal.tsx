@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { Camera, Trash2, Upload, X } from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
 import { SavedReadyCablePreset } from "./dataCableMath";
 import { compressMouldPhoto } from "./dataCableStores";
 
@@ -35,8 +36,9 @@ export default function MouldPhotoModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -146,5 +148,6 @@ export default function MouldPhotoModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

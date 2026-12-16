@@ -248,8 +248,30 @@ export function useCableCalculator() {
         const cloudReadyPresets = Array.isArray(cloud.readyCablePresets) ? cloud.readyCablePresets : [];
         const cloudOrders = Array.isArray(cloud.productionOrders) ? cloud.productionOrders : [];
 
-        if (hasCloudPrefs || cloudPresets.length > 0 || cloudReadyPresets.length > 0 || cloudOrders.length > 0) {
+        const prevSyncedEmail =
+          typeof window !== "undefined" ? window.localStorage.getItem("khatahisab_sync_user_v1") : null;
+        const isAccountSwitch = Boolean(prevSyncedEmail && prevSyncedEmail !== email);
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("khatahisab_sync_user_v1", email);
+        }
+
+        if (isAccountSwitch) {
           skipNextCloudSaveRef.current = true;
+          prefsStore.write(
+            cloud.factoryPrefs ? { ...DEFAULT_FACTORY_PREFS, ...cloud.factoryPrefs } : DEFAULT_FACTORY_PREFS
+          );
+          presetsStore.write(cloudPresets.map((p) => ({ ...p, isCustom: true })));
+          readyPresetsStore.write(cloudReadyPresets);
+          productionOrdersStore.write(cloudOrders);
+          setSyncStatus("synced");
+          return;
+        }
+
+        if (hasCloudPrefs || cloudPresets.length > 0 || cloudReadyPresets.length > 0 || cloudOrders.length > 0) {
+          const localOnlyOrders = productionOrdersStore
+            .getSnapshot()
+            .filter((o) => !new Set(cloudOrders.map((c) => c.id)).has(o.id));
+          skipNextCloudSaveRef.current = localOnlyOrders.length === 0;
           if (cloud.factoryPrefs) {
             prefsStore.write({ ...DEFAULT_FACTORY_PREFS, ...cloud.factoryPrefs });
           }
@@ -267,11 +289,7 @@ export function useCableCalculator() {
               .filter((p) => !existingIds.has(p.id));
             readyPresetsStore.write([...cloudReadyPresets, ...localOnlyReady]);
           }
-          if (cloudOrders.length > 0) {
-            const existingOrderIds = new Set(cloudOrders.map((o) => o.id));
-            const localOnlyOrders = productionOrdersStore
-              .getSnapshot()
-              .filter((o) => !existingOrderIds.has(o.id));
+          if (cloudOrders.length > 0 || localOnlyOrders.length > 0) {
             productionOrdersStore.write([...cloudOrders, ...localOnlyOrders]);
           }
           setSyncStatus("synced");

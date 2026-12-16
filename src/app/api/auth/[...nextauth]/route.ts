@@ -2,7 +2,8 @@ import NextAuth, { NextAuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { getMongoClient } from '@/lib/mongodb';
-import { getUserProStatus } from '@/lib/proPlanStore';
+import { getUserProStatus, isAdminEmail } from '@/lib/proPlanStore';
+import { verifyImpersonateToken } from '@/lib/impersonateToken';
 import {
   normalizeStaffUsername,
   STAFF_COLLECTION,
@@ -13,6 +14,7 @@ import {
 interface AuthUserExtra {
   role?: "admin" | "owner" | "supervisor";
   ownerEmail?: string;
+  impersonatedBy?: string;
 }
 
 export const authOptions: NextAuthOptions = {
@@ -34,9 +36,39 @@ export const authOptions: NextAuthOptions = {
       name: 'Account Login',
       credentials: {
         email: { label: "Email or Staff ID", type: "text", placeholder: "you@example.com or staff_id" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
+        impersonateToken: { label: "Impersonate Token", type: "text" }
       },
       async authorize(credentials) {
+        const impToken = credentials?.impersonateToken || "";
+        if (impToken) {
+          const payload = verifyImpersonateToken(impToken);
+          if (!payload || !isAdminEmail(payload.adminEmail)) {
+            return null;
+          }
+          if (payload.targetEmail === payload.adminEmail) {
+            return {
+              id: "super-admin",
+              name: "Super Admin",
+              email: payload.adminEmail,
+              role: "admin" as const,
+            };
+          }
+          let targetName = payload.targetEmail;
+          if (process.env.MONGODB_URI) {
+            const client = await getMongoClient();
+            const doc = await client.db().collection("users").findOne({ email: payload.targetEmail });
+            if (doc?.name && typeof doc.name === "string") targetName = doc.name;
+          }
+          return {
+            id: `imp:${payload.targetEmail}`,
+            name: targetName,
+            email: payload.targetEmail,
+            role: "owner" as const,
+            impersonatedBy: payload.adminEmail,
+          };
+        }
+
         const email = normalizeStaffUsername(credentials?.email || "");
         const password = credentials?.password || "";
         const adminPassword = process.env.SUPER_ADMIN_PASSWORD || "Admin@123";
@@ -91,6 +123,7 @@ export const authOptions: NextAuthOptions = {
         token.name = user.name;
         token.role = extra.role ?? "owner";
         token.ownerEmail = extra.ownerEmail;
+        token.impersonatedBy = extra.impersonatedBy;
       }
       return token;
     },
@@ -103,6 +136,9 @@ export const authOptions: NextAuthOptions = {
         userWithRole.role = (token.role as AuthUserExtra["role"]) ?? "owner";
         if (typeof token.ownerEmail === "string") {
           userWithRole.ownerEmail = token.ownerEmail;
+        }
+        if (typeof token.impersonatedBy === "string") {
+          userWithRole.impersonatedBy = token.impersonatedBy;
         }
       }
       return session;

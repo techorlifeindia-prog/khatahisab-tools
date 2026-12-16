@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Loader2, Power, Trash2, UserPlus, Users, X } from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
 
 interface StaffRow {
   id: string;
@@ -94,8 +95,9 @@ export default function SupervisorStaffModal({ onClose }: { onClose: () => void 
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
+    <ModalPortal>
+      <div
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -231,5 +233,6 @@ export default function SupervisorStaffModal({ onClose }: { onClose: () => void 
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

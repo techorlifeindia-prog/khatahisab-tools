@@ -35,3 +35,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## 6. Strict Scope & Database Safety (KhataHisab Standard)
 - **No Unrelated Cross-Tool Edits**: When building or fixing one tool, do not alter unrelated tools unless explicitly requested.
 - **DB & Auth Safety**: Never expose secrets from `.env.local`, never break NextAuth session checks, and back up/verify before any destructive MongoDB or PostgreSQL schema/data change.
+
+## 7. Z-Index Layering & Modal Portal Standard
+- **Strict Z-Index Scale**:
+  - `z-10` — Page content & `<Footer />`
+  - `z-30` — Sticky / Fixed tool summary bars (e.g., Cable Calculator bottom KPI bar)
+  - `z-50` — Top Navbar (`<header>`) & Mobile Menu
+  - `z-[60]` — Floating Support FAB (`FeedbackBox`)
+  - `z-[120]` — Portaled dropdowns (`ActionMenu`)
+  - `z-[130]` — All Modals & Confirmation Dialogs (`ProUpgradeModal`, `MouldPhotoModal`, `CreateOrderModal`, `SupervisorStaffModal`, etc.)
+- **Mandatory `ModalPortal`**: Never render a `fixed inset-0` modal trapped inside `<main>` without `ModalPortal` (`createPortal(..., document.body)`), and never add a stacking-context `z-10` on the `<main>` wrapper in `layout.tsx`.

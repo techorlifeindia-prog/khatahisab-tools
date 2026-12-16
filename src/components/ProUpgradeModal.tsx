@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { CheckCircle2, Crown, Lock, LogIn, ShieldCheck, X } from "lucide-react";
+import ModalPortal from "./ModalPortal";
 
 interface PublicPlan {
   planTitle: string;
@@ -181,7 +182,8 @@ export default function ProUpgradeModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3">
+    <ModalPortal>
+      <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-3">
       <div className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 px-5 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -288,5 +290,6 @@ export default function ProUpgradeModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

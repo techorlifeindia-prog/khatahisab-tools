@@ -11,6 +11,7 @@ import { Footer } from "@/components/Footer";
 import { AuthProvider } from "@/components/AuthProvider";
 import { RouteHideOnPaths } from "@/components/RouteHideOnPaths";
 import { FeedbackBox } from "@/components/FeedbackBox";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -94,6 +95,8 @@ export default function RootLayout({
             <div className="absolute top-[20%] right-[10%] w-[30%] h-[30%] rounded-full bg-emerald-400/10 blur-[100px] animate-pulse" style={{ animationDelay: '1s' }}></div>
           </div>
 
+          <ImpersonationBanner />
+
           {/* Header (hidden on mobile for all sub-pages except homepage, visible on desktop) */}
           <RouteHideOnPaths exceptPaths={["/"]} mobileOnly>
             <header className="sticky top-0 z-50 w-full border-b border-white/50 bg-white/70 backdrop-blur-xl shadow-sm">
@@ -121,8 +124,8 @@ export default function RootLayout({
             </header>
           </RouteHideOnPaths>
 
-          {/* Main Content Area */}
-          <div className="flex-1 w-full px-[3px] pt-0 pb-2 md:py-2 relative z-10 flex gap-[3px] md:gap-1.5 lg:gap-2">
+          {/* Main Content Area (no z-index stacking context so tool modals stay above Footer) */}
+          <div className="flex-1 w-full px-[3px] pt-0 pb-2 md:py-2 relative flex gap-[3px] md:gap-1.5 lg:gap-2">
             {/* Left Sidebar - Quick Links */}
             <aside className="hidden lg:block lg:w-60 xl:w-64 shrink-0">
               <div className="sticky top-20 bg-white/60 backdrop-blur-xl border border-white/80 rounded-3xl p-3 xl:p-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">

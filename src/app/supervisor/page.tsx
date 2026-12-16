@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { ClipboardList, LogOut, RefreshCw } from "lucide-react";
+import ActionMenu from "@/components/ActionMenu";
+import { toTitleCase } from "@/app/cable-calculator/dataCableStores";
 import ProductionOrdersView from "@/app/cable-calculator/ProductionOrdersView";
 import type { ProductionOrder } from "@/app/cable-calculator/dataCableMath";
 
@@ -112,16 +114,16 @@ export default function SupervisorBoardPage() {
             <ClipboardList className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-black text-slate-900 truncate">
-              Supervisor Production Board
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 truncate">
+              {toTitleCase(session?.user?.name || "Supervisor")}
             </h1>
             <p className="text-[11px] font-semibold text-slate-500 truncate">
-              {session?.user?.name || "Supervisor"} {ownerEmail ? `• Factory: ${ownerEmail}` : ""}
+              Supervisor Production Board{ownerEmail ? ` • ${ownerEmail}` : ""}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={loadOrders}
@@ -131,14 +133,18 @@ export default function SupervisorBoardPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={() => signOut({ callbackUrl: "/login" })}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-extrabold text-rose-700"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Logout</span>
-          </button>
+          <ActionMenu
+            ariaLabel="Supervisor Account Menu"
+            items={[
+              {
+                label: "Logout",
+                icon: <LogOut className="w-3.5 h-3.5" />,
+                danger: true,
+                confirmText: "Logout from Supervisor Board?",
+                onClick: () => signOut({ callbackUrl: "/login" }),
+              },
+            ]}
+          />
         </div>
       </div>
 
