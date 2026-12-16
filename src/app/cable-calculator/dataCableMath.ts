@@ -9,6 +9,8 @@ export interface SavedReadyCablePreset {
   cableTitle: string;
   wireSpec?: string;
   color?: string;
+  mouldImage?: string;
+  mouldNote?: string;
   quotedPrice: number;
   costPrice: number;
   specSummary: string;

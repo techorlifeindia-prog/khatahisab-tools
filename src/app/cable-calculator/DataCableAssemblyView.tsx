@@ -2,8 +2,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { Camera, Check, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
+import MouldPhotoModal from "./MouldPhotoModal";
 import { formatInr } from "./cableMath";
 import {
   calculateDataCableAssembly,
@@ -279,6 +280,7 @@ export default function DataCableAssemblyView({
   const [partyPhoneDraft, setPartyPhoneDraft] = useState("");
   const [itemNameInput, setItemNameInput] = useState("");
   const [isItemTitleManual, setIsItemTitleManual] = useState(false);
+  const [mouldModalItem, setMouldModalItem] = useState<SavedReadyCablePreset | null>(null);
 
   const specWithOd = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
   const autoItemTitle = `${specWithOd} • ${input.cuttingLengthMm}mm • ${(input.color || "Red").trim()}`;
@@ -806,16 +808,40 @@ export default function DataCableAssemblyView({
                 key={item.id}
                 className="px-1.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 hover:bg-slate-50/70 transition-colors"
               >
-                <div className="flex items-start gap-1 min-w-0">
-                  <span className="text-[10px] font-bold text-slate-400 tabular-nums pt-0.5 shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[10px] font-bold text-slate-400 tabular-nums shrink-0">
                     {idx + 1}.
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setMouldModalItem(item)}
+                    className={`w-8 h-8 rounded-lg shrink-0 overflow-hidden flex items-center justify-center transition-colors ${
+                      item.mouldImage
+                        ? "border border-slate-200 bg-white hover:border-blue-400"
+                        : "border border-dashed border-slate-200 bg-slate-50/80 text-slate-400 hover:text-blue-600 hover:border-blue-300"
+                    }`}
+                    title={item.mouldImage ? "View / Edit Mould Photo" : "Add Mould Photo"}
+                    aria-label={item.mouldImage ? `View mould photo for ${item.cableTitle}` : `Add mould photo for ${item.cableTitle}`}
+                  >
+                    {item.mouldImage ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.mouldImage}
+                          alt={item.cableTitle}
+                          className="w-full h-full object-cover"
+                        />
+                      </>
+                    ) : (
+                      <Camera className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                   <div className="min-w-0">
                     <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
                       {item.cableTitle}
                     </div>
                     <div className="text-[11px] font-semibold text-slate-500 truncate">
-                      {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc
+                      {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc{item.mouldNote ? ` • ${item.mouldNote}` : ""}
                     </div>
                   </div>
                 </div>
@@ -865,6 +891,11 @@ export default function DataCableAssemblyView({
                             "noopener,noreferrer"
                           );
                         },
+                      },
+                      {
+                        label: "Mould Photo",
+                        icon: <Camera className="w-3.5 h-3.5 text-blue-600" />,
+                        onClick: () => setMouldModalItem(item),
                       },
                       {
                         label: "Edit",
@@ -1453,6 +1484,22 @@ export default function DataCableAssemblyView({
       </div>
       <div className="h-14 lg:hidden" />
         </div>
+      )}
+
+      {mouldModalItem && (
+        <MouldPhotoModal
+          item={mouldModalItem}
+          onClose={() => setMouldModalItem(null)}
+          onSave={(mouldImage, mouldNote) => {
+            onSavePreset({
+              ...mouldModalItem,
+              mouldImage,
+              mouldNote,
+              updatedAt: new Date().toISOString(),
+            });
+            setMouldModalItem(null);
+          }}
+        />
       )}
     </div>
   );
