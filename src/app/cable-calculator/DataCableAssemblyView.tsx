@@ -127,7 +127,13 @@ function ConnectorSelector({
         <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{label}</label>
       )}
       {isEditOpen ? (
-        <div className="flex items-center gap-1">
+        <div
+          className={
+            onRateChange
+              ? "grid grid-cols-[1fr_76px_auto] sm:grid-cols-[1fr_92px_auto] gap-1.5 items-center"
+              : "flex items-center gap-1"
+          }
+        >
           <input
             type="text"
             value={customLabel ?? ""}
@@ -135,32 +141,37 @@ function ConnectorSelector({
             placeholder={placeholder}
             className="w-full min-w-0 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
           />
-          <button
-            type="button"
-            onClick={() => {
-              const name = (customLabel ?? "").trim();
-              if (!name) return;
-              onSaveConnector(name, currentRate, editingId ?? undefined);
-              setEditingId(null);
-            }}
-            className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-            title={editingId ? "Update connector" : "Save connector to list"}
-            aria-label="Save connector"
-          >
-            <Check className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingId(null);
-              if (presetId === "custom") onSelectPreset(presets[0].id);
-            }}
-            className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-800 shrink-0"
-            title="Cancel"
-            aria-label="Cancel"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          {onRateChange && (
+            <FieldInput label="" value={currentRate} onChange={onRateChange} unit="₹" />
+          )}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const name = (customLabel ?? "").trim();
+                if (!name) return;
+                onSaveConnector(name, currentRate, editingId ?? undefined);
+                setEditingId(null);
+              }}
+              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+              title={editingId ? "Update connector" : "Save connector to list"}
+              aria-label="Save connector"
+            >
+              <Check className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingId(null);
+                if (presetId === "custom") onSelectPreset(presets[0].id);
+              }}
+              className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-slate-800 shrink-0"
+              title="Cancel"
+              aria-label="Cancel"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       ) : (
         <div
