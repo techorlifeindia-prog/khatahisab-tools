@@ -857,10 +857,10 @@ export default function DataCableAssemblyView({
                     )}
                   </button>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
                       {item.cableTitle}
                     </div>
-                    <div className="text-[11px] font-semibold text-slate-500 truncate">
+                    <div className="hidden sm:block text-[11px] font-semibold text-slate-500 truncate">
                       {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc{item.mouldNote ? ` • ${item.mouldNote}` : ""}
                     </div>
                   </div>
