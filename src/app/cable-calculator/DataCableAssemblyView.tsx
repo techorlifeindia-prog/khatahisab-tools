@@ -2,8 +2,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Camera, Check, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { Camera, Check, ClipboardList, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
+import CreateOrderModal from "./CreateOrderModal";
 import MouldPhotoModal from "./MouldPhotoModal";
 import { formatInr } from "./cableMath";
 import {
@@ -11,6 +12,7 @@ import {
   ConnectorPreset,
   DataCableAssemblyInput,
   DEFAULT_DATA_CABLE_INPUT,
+  ProductionOrder,
   SavedReadyCablePreset,
 } from "./dataCableMath";
 import {
@@ -229,6 +231,7 @@ export default function DataCableAssemblyView({
   savedPresets,
   onSavePreset,
   onDeletePreset,
+  onCreateOrder,
   onRequirePro,
 }: {
   autoWireRatePerMeter: number;
@@ -239,6 +242,7 @@ export default function DataCableAssemblyView({
   savedPresets: SavedReadyCablePreset[];
   onSavePreset: (preset: SavedReadyCablePreset) => void;
   onDeletePreset: (id: string) => void;
+  onCreateOrder?: (order: ProductionOrder) => void;
   onRequirePro: () => void;
 }) {
   const input = assemblyInputStore.useValue();
@@ -281,6 +285,11 @@ export default function DataCableAssemblyView({
   const [itemNameInput, setItemNameInput] = useState("");
   const [isItemTitleManual, setIsItemTitleManual] = useState(false);
   const [mouldModalItem, setMouldModalItem] = useState<SavedReadyCablePreset | null>(null);
+  const [orderModalCtx, setOrderModalCtx] = useState<{
+    item: SavedReadyCablePreset;
+    sideALabel: string;
+    sideBLabel: string;
+  } | null>(null);
 
   const specWithOd = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
   const autoItemTitle = `${specWithOd} • ${input.cuttingLengthMm}mm • ${(input.color || "Red").trim()}`;
@@ -892,6 +901,16 @@ export default function DataCableAssemblyView({
                           );
                         },
                       },
+                      ...(onCreateOrder
+                        ? [
+                            {
+                              label: "+ Order",
+                              icon: <ClipboardList className="w-3.5 h-3.5 text-indigo-600" />,
+                              onClick: () =>
+                                setOrderModalCtx({ item, sideALabel: aName, sideBLabel: bName }),
+                            },
+                          ]
+                        : []),
                       {
                         label: "Mould Photo",
                         icon: <Camera className="w-3.5 h-3.5 text-blue-600" />,
@@ -1498,6 +1517,19 @@ export default function DataCableAssemblyView({
               updatedAt: new Date().toISOString(),
             });
             setMouldModalItem(null);
+          }}
+        />
+      )}
+
+      {orderModalCtx && onCreateOrder && (
+        <CreateOrderModal
+          item={orderModalCtx.item}
+          sideALabel={orderModalCtx.sideALabel}
+          sideBLabel={orderModalCtx.sideBLabel}
+          onClose={() => setOrderModalCtx(null)}
+          onCreate={(order) => {
+            onCreateOrder(order);
+            setOrderModalCtx(null);
           }}
         />
       )}

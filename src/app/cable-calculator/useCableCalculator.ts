@@ -14,7 +14,7 @@ import {
   formatInr,
   formatWeight,
 } from "./cableMath";
-import type { SavedReadyCablePreset } from "./dataCableMath";
+import type { ProductionOrder, SavedReadyCablePreset } from "./dataCableMath";
 
 export interface SavedCablePreset extends CablePreset {
   isCustom?: boolean;
@@ -132,6 +132,13 @@ const readyPresetsStore = createStorageStore<SavedReadyCablePreset[]>(
   (parsed) => (Array.isArray(parsed) ? (parsed as SavedReadyCablePreset[]) : [])
 );
 
+const productionOrdersStore = createStorageStore<ProductionOrder[]>(
+  "khatahisab_cable_orders_v1",
+  "khatahisab-cable-orders-changed",
+  [],
+  (parsed) => (Array.isArray(parsed) ? (parsed as ProductionOrder[]) : [])
+);
+
 function isSpecMatchingPreset(spec: CableSpecInput, preset: CablePreset): boolean {
   const s = preset.spec;
   if (Boolean(spec.isMixMode) !== Boolean(s.isMixMode)) return false;
@@ -176,6 +183,11 @@ export function useCableCalculator() {
     readyPresetsStore.subscribe,
     readyPresetsStore.getSnapshot,
     readyPresetsStore.getServerSnapshot
+  );
+  const productionOrders = useSyncExternalStore(
+    productionOrdersStore.subscribe,
+    productionOrdersStore.getSnapshot,
+    productionOrdersStore.getServerSnapshot
   );
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showSwgChart, setShowSwgChart] = useState(false);
@@ -222,6 +234,7 @@ export function useCableCalculator() {
           factoryPrefs: Partial<FactoryPrefs> | null;
           customPresets: SavedCablePreset[];
           readyCablePresets?: SavedReadyCablePreset[];
+          productionOrders?: ProductionOrder[];
           isPro?: boolean;
         };
       })
@@ -233,8 +246,9 @@ export function useCableCalculator() {
         const hasCloudPrefs = Boolean(cloud.factoryPrefs);
         const cloudPresets = Array.isArray(cloud.customPresets) ? cloud.customPresets : [];
         const cloudReadyPresets = Array.isArray(cloud.readyCablePresets) ? cloud.readyCablePresets : [];
+        const cloudOrders = Array.isArray(cloud.productionOrders) ? cloud.productionOrders : [];
 
-        if (hasCloudPrefs || cloudPresets.length > 0 || cloudReadyPresets.length > 0) {
+        if (hasCloudPrefs || cloudPresets.length > 0 || cloudReadyPresets.length > 0 || cloudOrders.length > 0) {
           skipNextCloudSaveRef.current = true;
           if (cloud.factoryPrefs) {
             prefsStore.write({ ...DEFAULT_FACTORY_PREFS, ...cloud.factoryPrefs });
@@ -253,6 +267,13 @@ export function useCableCalculator() {
               .filter((p) => !existingIds.has(p.id));
             readyPresetsStore.write([...cloudReadyPresets, ...localOnlyReady]);
           }
+          if (cloudOrders.length > 0) {
+            const existingOrderIds = new Set(cloudOrders.map((o) => o.id));
+            const localOnlyOrders = productionOrdersStore
+              .getSnapshot()
+              .filter((o) => !existingOrderIds.has(o.id));
+            productionOrdersStore.write([...cloudOrders, ...localOnlyOrders]);
+          }
           setSyncStatus("synced");
           return;
         }
@@ -270,6 +291,7 @@ export function useCableCalculator() {
             factoryPrefs: currentPrefs,
             customPresets: currentPresets,
             readyCablePresets: currentReadyPresets,
+            productionOrders: productionOrdersStore.getSnapshot(),
           }),
         })
           .then((r) => {
@@ -311,6 +333,7 @@ export function useCableCalculator() {
           factoryPrefs,
           customPresets: isPro ? customPresets : [],
           readyCablePresets: isPro ? readyCablePresets : readyCablePresets.slice(0, 1),
+          productionOrders,
         }),
       })
         .then((res) => setSyncStatus(res.ok ? "synced" : "error"))
@@ -318,7 +341,7 @@ export function useCableCalculator() {
     }, 600);
 
     return () => window.clearTimeout(timer);
-  }, [authStatus, session?.user?.email, factoryPrefs, customPresets, readyCablePresets, isPro]);
+  }, [authStatus, session?.user?.email, factoryPrefs, customPresets, readyCablePresets, productionOrders, isPro]);
 
   const result = useMemo(() => calculateCableMetrics(spec), [spec]);
 
@@ -668,6 +691,7 @@ export function useCableCalculator() {
     result,
     customPresets,
     readyCablePresets,
+    productionOrders,
     allPresets,
     activePresetId,
     lastCustomPresetId,
@@ -690,6 +714,13 @@ export function useCableCalculator() {
     },
     deleteReadyCablePreset: (id: string) => {
       readyPresetsStore.write(readyCablePresets.filter((p) => p.id !== id));
+    },
+    saveProductionOrder: (order: ProductionOrder) => {
+      const next = [order, ...productionOrders.filter((o) => o.id !== order.id)];
+      productionOrdersStore.write(next);
+    },
+    deleteProductionOrder: (id: string) => {
+      productionOrdersStore.write(productionOrders.filter((o) => o.id !== id));
     },
     applyQuickCode,
     applyMaterialPreset,

@@ -5,7 +5,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getMongoClient } from "@/lib/mongodb";
 import { getUserProStatus } from "@/lib/proPlanStore";
 import type { SavedCablePreset } from "@/app/cable-calculator/useCableCalculator";
-import type { SavedReadyCablePreset } from "@/app/cable-calculator/dataCableMath";
+import type { ProductionOrder, SavedReadyCablePreset } from "@/app/cable-calculator/dataCableMath";
 
 interface FactoryPrefsPayload {
   conductorDensity: number;
@@ -28,6 +28,7 @@ interface CableUserSettingsDoc {
   factoryPrefs: FactoryPrefsPayload | null;
   customPresets: SavedCablePreset[];
   readyCablePresets?: SavedReadyCablePreset[];
+  productionOrders?: ProductionOrder[];
   updatedAt: Date;
 }
 
@@ -85,6 +86,22 @@ function sanitizeReadyPresets(raw: unknown): SavedReadyCablePreset[] {
     .slice(0, 200);
 }
 
+function sanitizeProductionOrders(raw: unknown): ProductionOrder[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is ProductionOrder => {
+      if (!item || typeof item !== "object") return false;
+      const obj = item as Record<string, unknown>;
+      return (
+        typeof obj.id === "string" &&
+        typeof obj.customerName === "string" &&
+        typeof obj.cableTitle === "string" &&
+        typeof obj.qtyPcs === "number"
+      );
+    })
+    .slice(0, 200);
+}
+
 export async function GET() {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.toLowerCase().trim();
@@ -108,6 +125,7 @@ export async function GET() {
       factoryPrefs: doc?.factoryPrefs ?? null,
       customPresets: doc?.customPresets ?? [],
       readyCablePresets: doc?.readyCablePresets ?? [],
+      productionOrders: doc?.productionOrders ?? [],
       updatedAt: doc?.updatedAt ?? null,
       isPro: proStatus.isPro,
       proExpiresAt: proStatus.proExpiresAt,
@@ -134,11 +152,13 @@ export async function POST(request: Request) {
       factoryPrefs?: unknown;
       customPresets?: unknown;
       readyCablePresets?: unknown;
+      productionOrders?: unknown;
     };
 
     const factoryPrefs = sanitizeFactoryPrefs(body.factoryPrefs);
     const customPresets = sanitizeCustomPresets(body.customPresets);
     const readyCablePresets = sanitizeReadyPresets(body.readyCablePresets);
+    const productionOrders = sanitizeProductionOrders(body.productionOrders);
     const updatedAt = new Date();
 
     const proStatus = await getUserProStatus(email);
@@ -159,6 +179,7 @@ export async function POST(request: Request) {
           factoryPrefs,
           customPresets,
           readyCablePresets,
+          productionOrders,
           updatedAt,
         },
       },

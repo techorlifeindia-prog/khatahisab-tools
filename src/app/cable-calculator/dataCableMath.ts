@@ -18,6 +18,29 @@ export interface SavedReadyCablePreset {
   updatedAt: string;
 }
 
+export type ProductionOrderStatus = "pending" | "in_progress" | "completed";
+
+export interface ProductionOrder {
+  id: string;
+  customerName: string;
+  cableTitle: string;
+  wireSpec: string;
+  color: string;
+  cuttingLengthMm: number;
+  rollLengthMeters: number;
+  sideALabel: string;
+  sideBLabel: string;
+  mouldImage?: string;
+  mouldNote?: string;
+  qtyPcs: number;
+  readyPcs: number;
+  dueDate: string;
+  note?: string;
+  status: ProductionOrderStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ConnectorPreset {
   id: string;
   label: string;
