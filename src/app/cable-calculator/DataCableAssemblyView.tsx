@@ -70,7 +70,9 @@ function FieldInput({
             if (draft === "") onChange(0);
             setDraft(null);
           }}
-          className="w-full min-w-0 bg-transparent text-xs sm:text-sm font-bold text-slate-900 text-left focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+          className={`w-full min-w-0 bg-transparent text-xs sm:text-sm font-bold text-left focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+            Number(displayValue) === 0 ? "text-red-600" : "text-slate-900"
+          }`}
         />
         {unit && (
           <span className="text-[10px] font-bold text-slate-400 shrink-0 select-none">
@@ -1240,7 +1242,9 @@ export default function DataCableAssemblyView({
                   <div className="text-[8px] font-bold text-slate-400 truncate">
                     {result.innerMouldMaterialCost.toFixed(2)}+{input.innerMouldLabour.toFixed(2)}
                   </div>
-                  <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.innerMouldTotalCost)}</div>
+                  <div className={`text-[11px] font-black truncate ${result.innerMouldTotalCost <= 0 ? "text-red-600" : "text-emerald-700"}`}>
+                    {formatInr(result.innerMouldTotalCost)}
+                  </div>
                 </div>
               </div>
 
@@ -1256,7 +1260,9 @@ export default function DataCableAssemblyView({
                   <div className="text-[8px] font-bold text-slate-400 truncate">
                     {result.outerMouldMaterialCost.toFixed(2)}+{input.outerMouldLabour.toFixed(2)}
                   </div>
-                  <div className="text-[11px] font-black text-emerald-700 truncate">{formatInr(result.outerMouldTotalCost)}</div>
+                  <div className={`text-[11px] font-black truncate ${result.outerMouldTotalCost <= 0 ? "text-red-600" : "text-emerald-700"}`}>
+                    {formatInr(result.outerMouldTotalCost)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1359,7 +1365,9 @@ export default function DataCableAssemblyView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {rows.map((r) => (
+                  {rows.map((r) => {
+                    const isZero = r.cost <= 0;
+                    return (
                     <tr key={r.title}>
                       <td className="py-2 px-3">
                         <div className="font-bold text-slate-900 flex items-center gap-1.5">
@@ -1368,14 +1376,15 @@ export default function DataCableAssemblyView({
                         </div>
                         <div className="text-[10px] text-slate-400 pl-3.5">{r.sub}</div>
                       </td>
-                      <td className="py-2 px-2.5 text-right font-extrabold text-slate-900">
+                      <td className={`py-2 px-2.5 text-right font-extrabold ${isZero ? "text-red-600" : "text-slate-900"}`}>
                         {formatInr(r.cost)}
                       </td>
-                      <td className="py-2 px-3 text-right font-bold text-slate-600">
+                      <td className={`py-2 px-3 text-right font-bold ${isZero ? "text-red-600" : "text-slate-600"}`}>
                         {formatInr(r.cost * 100)}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   <tr className="bg-slate-900 text-white">
                     <td className="py-2.5 px-3 font-black">TOTAL READY COST</td>
                     <td className="py-2.5 px-2.5 text-right font-black text-amber-400">
