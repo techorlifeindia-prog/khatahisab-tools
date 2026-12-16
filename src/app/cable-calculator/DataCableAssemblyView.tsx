@@ -1,7 +1,7 @@
 // [TL-DATACABLE-F-CM: Ready Data Cable Assembly Calculator View]
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { Check, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
 import { formatInr } from "./cableMath";
@@ -11,145 +11,22 @@ import {
   DataCableAssemblyInput,
   DEFAULT_DATA_CABLE_INPUT,
   SavedReadyCablePreset,
-  SIDE_A_PRESETS,
-  SIDE_B_PRESETS,
 } from "./dataCableMath";
+import {
+  assemblyInputStore,
+  customConnStore,
+  DEFAULT_COLORS,
+  editSessionStore,
+  formatSpecWithOd,
+  normalizeWaPhone,
+  OD_OPTIONS,
+  partyFilterStore,
+  splitSpecAndOd,
+  toTitleCase,
+} from "./dataCableStores";
 
-const STORAGE_KEY = "kh_data_cable_assembly_v1";
-
-function normalizeWaPhone(raw?: string): string {
-  const digits = (raw ?? "").replace(/\D/g, "");
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length >= 11) return digits;
-  return "";
-}
-
-function toTitleCase(str: string): string {
-  return str
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-const listeners = new Set<() => void>();
-let cachedRaw: string | null = null;
-let cachedParsed: DataCableAssemblyInput = DEFAULT_DATA_CABLE_INPUT;
-
-function subscribe(cb: () => void) {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
-}
-
-function getSnapshot(): DataCableAssemblyInput {
-  if (typeof window === "undefined") return DEFAULT_DATA_CABLE_INPUT;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === cachedRaw) return cachedParsed;
-    cachedRaw = raw;
-    cachedParsed = raw
-      ? { ...DEFAULT_DATA_CABLE_INPUT, ...(JSON.parse(raw) as Partial<DataCableAssemblyInput>) }
-      : DEFAULT_DATA_CABLE_INPUT;
-    return cachedParsed;
-  } catch {
-    return DEFAULT_DATA_CABLE_INPUT;
-  }
-}
-
-function getServerSnapshot(): DataCableAssemblyInput {
-  return DEFAULT_DATA_CABLE_INPUT;
-}
-
-function writeStorage(next: DataCableAssemblyInput) {
-  if (typeof window !== "undefined") {
-    try {
-      const serialized = JSON.stringify(next);
-      window.localStorage.setItem(STORAGE_KEY, serialized);
-      cachedRaw = serialized;
-      cachedParsed = next;
-    } catch {
-      // Ignore quota errors
-    }
-  }
-  listeners.forEach((cb) => cb());
-}
-
-const DEFAULT_COLORS: ConnectorPreset[] = [
-  { id: "Black", label: "Black", defaultRate: 0 },
-  { id: "Blue", label: "Blue", defaultRate: 0 },
-  { id: "Grey", label: "Grey", defaultRate: 0 },
-  { id: "Red", label: "Red", defaultRate: 0 },
-  { id: "Red TP", label: "Red TP", defaultRate: 0 },
-  { id: "White", label: "White", defaultRate: 0 },
-];
-
-interface CustomConnectorsStore {
-  sideA: ConnectorPreset[];
-  sideB: ConnectorPreset[];
-  colors?: ConnectorPreset[];
-  initialized?: boolean;
-}
-const CONN_STORAGE_KEY = "kh_custom_connectors_v1";
-const DEFAULT_CONN_STORE: CustomConnectorsStore = {
-  sideA: SIDE_A_PRESETS,
-  sideB: SIDE_B_PRESETS,
-  colors: DEFAULT_COLORS,
-  initialized: true,
-};
-const connListeners = new Set<() => void>();
-let cachedConnRaw: string | null = null;
-let cachedConnParsed: CustomConnectorsStore = DEFAULT_CONN_STORE;
-
-function subscribeConn(cb: () => void) {
-  connListeners.add(cb);
-  return () => connListeners.delete(cb);
-}
-function getConnSnapshot(): CustomConnectorsStore {
-  if (typeof window === "undefined") return DEFAULT_CONN_STORE;
-  try {
-    const raw = window.localStorage.getItem(CONN_STORAGE_KEY);
-    if (raw === cachedConnRaw) return cachedConnParsed;
-    cachedConnRaw = raw;
-    if (!raw) {
-      cachedConnParsed = DEFAULT_CONN_STORE;
-      return cachedConnParsed;
-    }
-    const parsed = JSON.parse(raw) as Partial<CustomConnectorsStore>;
-    if (parsed.initialized) {
-      cachedConnParsed = {
-        sideA: Array.isArray(parsed.sideA) && parsed.sideA.length > 0 ? parsed.sideA : SIDE_A_PRESETS,
-        sideB: Array.isArray(parsed.sideB) && parsed.sideB.length > 0 ? parsed.sideB : SIDE_B_PRESETS,
-        colors: Array.isArray(parsed.colors) && parsed.colors.length > 0 ? parsed.colors : DEFAULT_COLORS,
-        initialized: true,
-      };
-    } else {
-      cachedConnParsed = {
-        sideA: [...SIDE_A_PRESETS, ...(Array.isArray(parsed.sideA) ? parsed.sideA : [])],
-        sideB: [...SIDE_B_PRESETS, ...(Array.isArray(parsed.sideB) ? parsed.sideB : [])],
-        colors: DEFAULT_COLORS,
-        initialized: true,
-      };
-    }
-    return cachedConnParsed;
-  } catch {
-    return DEFAULT_CONN_STORE;
-  }
-}
-function getConnServerSnapshot(): CustomConnectorsStore {
-  return DEFAULT_CONN_STORE;
-}
-function writeConnStorage(next: CustomConnectorsStore) {
-  const normalized: CustomConnectorsStore = { ...next, initialized: true };
-  if (typeof window !== "undefined") {
-    try {
-      const serialized = JSON.stringify(normalized);
-      window.localStorage.setItem(CONN_STORAGE_KEY, serialized);
-      cachedConnRaw = serialized;
-      cachedConnParsed = normalized;
-    } catch {
-      // Ignore quota errors
-    }
-  }
-  connListeners.forEach((cb) => cb());
-}
+const writeStorage = assemblyInputStore.write;
+const writeConnStorage = customConnStore.write;
 
 function FieldInput({
   label,
@@ -212,6 +89,7 @@ function ConnectorSelector({
   currentRate,
   presets,
   placeholder,
+  onRateChange,
   onSelectPreset,
   onChangeCustomLabel,
   onSaveConnector,
@@ -223,6 +101,7 @@ function ConnectorSelector({
   currentRate: number;
   presets: ConnectorPreset[];
   placeholder: string;
+  onRateChange?: (val: number) => void;
   onSelectPreset: (nextId: string) => void;
   onChangeCustomLabel: (val: string) => void;
   onSaveConnector: (name: string, rate: number, existingId?: string) => void;
@@ -233,7 +112,15 @@ function ConnectorSelector({
 
   return (
     <div>
-      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{label}</label>
+      {onRateChange ? (
+        <div className="grid grid-cols-[1fr_76px_24px] sm:grid-cols-[1fr_92px_24px] gap-1.5 mb-0.5">
+          <label className="text-[10px] font-bold text-slate-500 truncate">{label}</label>
+          <label className="text-[10px] font-bold text-slate-500 truncate">Rate (₹)</label>
+          <span />
+        </div>
+      ) : (
+        <label className="block text-[10px] font-bold text-slate-500 mb-0.5">{label}</label>
+      )}
       {isEditOpen ? (
         <div className="flex items-center gap-1">
           <input
@@ -271,7 +158,13 @@ function ConnectorSelector({
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-1">
+        <div
+          className={
+            onRateChange
+              ? "grid grid-cols-[1fr_76px_24px] sm:grid-cols-[1fr_92px_24px] gap-1.5 items-center"
+              : "flex items-center gap-1"
+          }
+        >
           <select
             value={presetId}
             onChange={(e) => onSelectPreset(e.target.value)}
@@ -282,6 +175,9 @@ function ConnectorSelector({
             ))}
             <option value="custom">+ Add Custom...</option>
           </select>
+          {onRateChange && (
+            <FieldInput label="" value={currentRate} onChange={onRateChange} unit="₹" />
+          )}
           <ActionMenu
             ariaLabel={`${label} actions`}
             items={[
@@ -342,8 +238,8 @@ export default function DataCableAssemblyView({
   onDeletePreset: (id: string) => void;
   onRequirePro: () => void;
 }) {
-  const input = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const customConn = useSyncExternalStore(subscribeConn, getConnSnapshot, getConnServerSnapshot);
+  const input = assemblyInputStore.useValue();
+  const customConn = customConnStore.useValue();
   const allSideAPresets = useMemo(
     () =>
       [...customConn.sideA].sort((a, b) =>
@@ -368,16 +264,23 @@ export default function DataCableAssemblyView({
   const [colorDraft, setColorDraft] = useState("");
   const [isCustomColorOpen, setIsCustomColorOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [selectedPresetId, setSelectedPresetId] = useState<string>("");
-  const [partyFilter, setPartyFilter] = useState<string>("all");
+  const editSession = editSessionStore.useValue();
+  const selectedPresetId = editSession && editSession !== "__new__" ? editSession : "";
+  const isEditingInCalc = editSession !== "";
+  const savedPartyFilter = partyFilterStore.useValue();
+  const setPartyFilter = partyFilterStore.write;
   const [copiedPartyList, setCopiedPartyList] = useState(false);
   const [showSaveForm, setShowSaveForm] = useState(false);
-  const [isEditingInCalc, setIsEditingInCalc] = useState(false);
   const [customerNameInput, setCustomerNameInput] = useState("");
   const [customerMobileInput, setCustomerMobileInput] = useState("");
   const [isEditingPartyPhone, setIsEditingPartyPhone] = useState(false);
   const [partyPhoneDraft, setPartyPhoneDraft] = useState("");
   const [itemNameInput, setItemNameInput] = useState("");
+  const [isItemTitleManual, setIsItemTitleManual] = useState(false);
+
+  const specWithOd = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
+  const autoItemTitle = `${specWithOd} • ${input.cuttingLengthMm}mm • ${(input.color || "Red").trim()}`;
+  const effectiveItemTitle = isItemTitleManual ? itemNameInput : autoItemTitle;
 
   const result = useMemo(
     () => calculateDataCableAssembly(input, autoWireRatePerMeter, autoBundleLengthMeters),
@@ -401,6 +304,10 @@ export default function DataCableAssemblyView({
       ),
     [visibleSaved]
   );
+  const partyFilter =
+    savedPartyFilter !== "all" && customerNames.includes(savedPartyFilter)
+      ? savedPartyFilter
+      : "all";
   const filteredSaved = useMemo(
     () => (partyFilter === "all" ? visibleSaved : visibleSaved.filter((p) => p.customerName === partyFilter)),
     [visibleSaved, partyFilter]
@@ -423,7 +330,7 @@ export default function DataCableAssemblyView({
   const defaultSpecTitle = `${sideALabel} → ${sideBLabel} (${input.cuttingLengthMm}mm)`;
 
   const saveCurrentPresetDirect = (target: SavedReadyCablePreset, customTitle?: string) => {
-    const wireSpec = (input.wireSpec || rawCableLabel).trim();
+    const wireSpec = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
     const color = (input.color || "Red").trim();
     const autoTitle = `${wireSpec} • ${input.cuttingLengthMm}mm • ${color}`;
     const cableTitle = customTitle?.trim() || autoTitle;
@@ -446,9 +353,9 @@ export default function DataCableAssemblyView({
       return;
     }
     if (activeSaved) {
-      saveCurrentPresetDirect(activeSaved, partyFilter !== "all" && isEditingInCalc ? itemNameInput : undefined);
+      saveCurrentPresetDirect(activeSaved, partyFilter !== "all" && isEditingInCalc ? effectiveItemTitle : undefined);
       setShowSaveForm(false);
-      setIsEditingInCalc(false);
+      editSessionStore.write("");
       return;
     }
     if (partyFilter !== "all") {
@@ -456,15 +363,14 @@ export default function DataCableAssemblyView({
         onRequirePro();
         return;
       }
-      const wireSpec = (input.wireSpec || rawCableLabel).trim();
+      const wireSpec = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
       const color = (input.color || "Red").trim();
-      const autoTitle = `${wireSpec} • ${input.cuttingLengthMm}mm • ${color}`;
       const id = `dc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       onSavePreset({
         id,
         customerName: partyFilter,
         ...(activePartyMobile ? { customerMobile: activePartyMobile } : {}),
-        cableTitle: itemNameInput.trim() || autoTitle,
+        cableTitle: effectiveItemTitle.trim() || autoItemTitle,
         wireSpec,
         color,
         quotedPrice: Number(result.sellingPricePerPiece.toFixed(2)),
@@ -473,8 +379,7 @@ export default function DataCableAssemblyView({
         input: { ...input },
         updatedAt: new Date().toISOString(),
       });
-      setSelectedPresetId(id);
-      setIsEditingInCalc(false);
+      editSessionStore.write("");
       return;
     }
     setCustomerNameInput("");
@@ -490,7 +395,7 @@ export default function DataCableAssemblyView({
     }
     const customerName = toTitleCase(customerNameInput);
     const customerMobile = customerMobileInput.trim();
-    const wireSpec = (input.wireSpec || rawCableLabel).trim();
+    const wireSpec = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
     const color = (input.color || "Red").trim();
     if (!customerName) return;
 
@@ -510,10 +415,9 @@ export default function DataCableAssemblyView({
       updatedAt: new Date().toISOString(),
     };
     onSavePreset(preset);
-    setSelectedPresetId(id);
     setPartyFilter(customerName);
     setShowSaveForm(false);
-    setIsEditingInCalc(false);
+    editSessionStore.write("");
   };
 
   const handleCopyPartyRateList = () => {
@@ -638,15 +542,13 @@ export default function DataCableAssemblyView({
               onChange={(e) => {
                 const nextParty = e.target.value;
                 setPartyFilter(nextParty);
-                setIsEditingInCalc(false);
+                editSessionStore.write("");
                 setShowSaveForm(false);
                 if (nextParty === "all") {
-                  setSelectedPresetId("");
                   return;
                 }
                 const partyItems = visibleSaved.filter((p) => p.customerName === nextParty);
                 if (partyItems.length > 0) {
-                  setSelectedPresetId(partyItems[0].id);
                   writeStorage({ ...DEFAULT_DATA_CABLE_INPUT, ...partyItems[0].input });
                 }
               }}
@@ -684,8 +586,7 @@ export default function DataCableAssemblyView({
                   return;
                 }
                 setCustomerNameInput("");
-                setSelectedPresetId("");
-                setIsEditingInCalc(true);
+                editSessionStore.write("__new__");
                 setShowSaveForm(true);
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-amber-800 hover:bg-amber-100 shrink-0"
@@ -701,9 +602,13 @@ export default function DataCableAssemblyView({
           <div className="flex items-center gap-1.5 w-full">
             <input
               type="text"
-              value={itemNameInput}
-              onChange={(e) => setItemNameInput(e.target.value)}
-              placeholder={`Item Name (auto: ${input.wireSpec || rawCableLabel} • ${input.cuttingLengthMm}mm • ${input.color || "Red"})`}
+              value={effectiveItemTitle}
+              onChange={(e) => {
+                const v = e.target.value;
+                setItemNameInput(v);
+                setIsItemTitleManual(v.trim().length > 0 && v.trim() !== autoItemTitle);
+              }}
+              placeholder={`Item Name (auto: ${autoItemTitle})`}
               className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/50 text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/25"
             />
             <button
@@ -717,7 +622,7 @@ export default function DataCableAssemblyView({
             <button
               type="button"
               onClick={() => {
-                setIsEditingInCalc(false);
+                editSessionStore.write("");
                 setShowSaveForm(false);
               }}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0"
@@ -864,9 +769,9 @@ export default function DataCableAssemblyView({
                   onRequirePro();
                   return;
                 }
-                setSelectedPresetId("");
                 setItemNameInput("");
-                setIsEditingInCalc(true);
+                setIsItemTitleManual(false);
+                editSessionStore.write("__new__");
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-extrabold transition-colors"
             >
@@ -876,7 +781,7 @@ export default function DataCableAssemblyView({
           </div>
 
           <div className="divide-y divide-slate-100 max-h-[580px] overflow-y-auto">
-            {filteredSaved.map((item) => {
+            {filteredSaved.map((item, idx) => {
               const aName =
                 item.input?.sideAPresetId === "custom"
                   ? item.input.sideALabel?.trim() || "Custom USB"
@@ -890,24 +795,29 @@ export default function DataCableAssemblyView({
               return (
               <div
                 key={item.id}
-                className="px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/70 transition-colors"
+                className="px-1.5 sm:px-3 py-2 flex items-center justify-between gap-1.5 hover:bg-slate-50/70 transition-colors"
               >
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                    {item.cableTitle}
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-500 truncate">
-                    {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc
+                <div className="flex items-start gap-1 min-w-0">
+                  <span className="text-[10px] font-bold text-slate-400 tabular-nums pt-0.5 shrink-0">
+                    {idx + 1}.
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                      {item.cableTitle}
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-500 truncate">
+                      {aName} → {bName} • Cost {formatInr(item.costPrice)}/pc
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1 shrink-0 -mr-1">
                   <div className="text-right">
                     <div className="text-[9px] font-bold uppercase text-emerald-700">Quote</div>
                     <div className="text-xs sm:text-sm font-black text-emerald-700">
                       {formatInr(item.quotedPrice)}
                     </div>
                   </div>
-                  <div className="text-right px-2 py-0.5 rounded-lg bg-blue-50/80 border border-blue-100">
+                  <div className="text-right px-1.5 py-0.5 rounded-lg bg-blue-50/80 border border-blue-100">
                     <div className="text-[8px] font-bold uppercase text-blue-700 whitespace-nowrap">
                       Incl. {itemGstPct}% GST
                     </div>
@@ -951,10 +861,14 @@ export default function DataCableAssemblyView({
                         label: "Edit",
                         icon: <Pencil className="w-3.5 h-3.5" />,
                         onClick: () => {
-                          setSelectedPresetId(item.id);
+                          const merged = { ...DEFAULT_DATA_CABLE_INPUT, ...item.input };
+                          const { spec, od } = splitSpecAndOd(merged.wireSpec ?? rawCableLabel, merged.outerOd);
+                          const nextInput = { ...merged, wireSpec: spec, outerOd: od };
+                          const looksAuto = item.cableTitle.includes("•") || /\d+\s*mm/i.test(item.cableTitle);
                           setItemNameInput(item.cableTitle);
-                          writeStorage({ ...DEFAULT_DATA_CABLE_INPUT, ...item.input });
-                          setIsEditingInCalc(true);
+                          setIsItemTitleManual(!looksAuto && item.cableTitle.trim().length > 0);
+                          writeStorage(nextInput);
+                          editSessionStore.write(item.id);
                         },
                       },
                       {
@@ -964,7 +878,7 @@ export default function DataCableAssemblyView({
                         confirmText: `Delete "${item.cableTitle}"?`,
                         onClick: () => {
                           onDeletePreset(item.id);
-                          if (selectedPresetId === item.id) setSelectedPresetId("");
+                          if (selectedPresetId === item.id) editSessionStore.write("");
                           if (filteredSaved.length <= 1) setPartyFilter("all");
                         },
                       },
@@ -1015,16 +929,29 @@ export default function DataCableAssemblyView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 mb-0.5">Wire Spec &amp; OD</label>
+            <div className="grid grid-cols-[1.1fr_72px_1fr] gap-1.5 items-end">
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-slate-500 mb-0.5 truncate">Wire Spec</label>
                 <input
                   type="text"
                   value={input.wireSpec ?? rawCableLabel}
                   onChange={(e) => update("wireSpec", e.target.value)}
-                  placeholder="30/10/42 • 4.0mm"
+                  placeholder="30/10/42"
                   className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900"
                 />
+              </div>
+              <div className="min-w-0">
+                <label className="block text-[10px] font-bold text-slate-500 mb-0.5 truncate">OD</label>
+                <select
+                  value={OD_OPTIONS.includes(input.outerOd || "4mm") ? (input.outerOd || "4mm") : "4mm"}
+                  onChange={(e) => update("outerOd", e.target.value)}
+                  aria-label="Outer Diameter (OD)"
+                  className="w-full px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer"
+                >
+                  {OD_OPTIONS.map((od) => (
+                    <option key={od} value={od}>{od}</option>
+                  ))}
+                </select>
               </div>
               <ConnectorSelector
                 label="Color / Finish"
@@ -1145,7 +1072,6 @@ export default function DataCableAssemblyView({
               USB Connectors (₹/pc)
             </span>
 
-            <div className="grid grid-cols-[1fr_88px] sm:grid-cols-[1fr_108px] gap-2">
               <ConnectorSelector
                 label="USB Side (A)"
                 presetId={input.sideAPresetId}
@@ -1153,6 +1079,7 @@ export default function DataCableAssemblyView({
                 currentRate={input.sideACost}
                 presets={allSideAPresets}
                 placeholder="e.g. USB-A 2.5A"
+                onRateChange={(v) => update("sideACost", v)}
                 onSelectPreset={(nextId) => {
                   const p = allSideAPresets.find((x) => x.id === nextId);
                   const currentName = allSideAPresets.find((x) => x.id === input.sideAPresetId)?.label ?? "";
@@ -1179,15 +1106,7 @@ export default function DataCableAssemblyView({
                   writeStorage({ ...input, sideAPresetId: remaining[0].id, sideACost: remaining[0].defaultRate });
                 }}
               />
-              <FieldInput
-                label="Rate (₹)"
-                value={input.sideACost}
-                onChange={(v) => update("sideACost", v)}
-                unit="₹"
-              />
-            </div>
 
-            <div className="grid grid-cols-[1fr_88px] sm:grid-cols-[1fr_108px] gap-2">
               <ConnectorSelector
                 label="Device Side (B)"
                 presetId={input.sideBPresetId}
@@ -1195,6 +1114,7 @@ export default function DataCableAssemblyView({
                 currentRate={input.sideBCost}
                 presets={allSideBPresets}
                 placeholder="e.g. Type-C 65W / DC Pin"
+                onRateChange={(v) => update("sideBCost", v)}
                 onSelectPreset={(nextId) => {
                   const p = allSideBPresets.find((x) => x.id === nextId);
                   const currentName = allSideBPresets.find((x) => x.id === input.sideBPresetId)?.label ?? "";
@@ -1221,13 +1141,6 @@ export default function DataCableAssemblyView({
                   writeStorage({ ...input, sideBPresetId: remaining[0].id, sideBCost: remaining[0].defaultRate });
                 }}
               />
-              <FieldInput
-                label="Rate (₹)"
-                value={input.sideBCost}
-                onChange={(v) => update("sideBCost", v)}
-                unit="₹"
-              />
-            </div>
           </div>
 
           {/* Card 3: Soldering, Moulding & Packing */}

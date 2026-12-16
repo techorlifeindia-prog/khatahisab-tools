@@ -38,6 +38,7 @@ export const SIDE_B_PRESETS: ConnectorPreset[] = [
 export interface DataCableAssemblyInput {
   cableSourceMode: CableSourceMode;
   wireSpec?: string;
+  outerOd?: string;
   color?: string;
   rollPriceInr: number;
   rollLengthMeters: number;
@@ -68,7 +69,8 @@ export interface DataCableAssemblyInput {
 
 export const DEFAULT_DATA_CABLE_INPUT: DataCableAssemblyInput = {
   cableSourceMode: "roll",
-  wireSpec: "30/10/42 • 4mm",
+  wireSpec: "30/10/42",
+  outerOd: "4mm",
   color: "Red",
   rollPriceInr: 1400,
   rollLengthMeters: 200,
