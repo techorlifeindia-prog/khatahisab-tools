@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Mail, ShieldCheck, ChevronRight, Zap } from "lucide-react";
 
 export function Footer() {
+  const pathname = usePathname();
+  if (pathname !== "/") return null;
   return (
     <footer className="w-full bg-[#0B0F19] border-t border-slate-800/50 mt-auto relative z-10 overflow-hidden">
       {/* Background Glow Effect */}

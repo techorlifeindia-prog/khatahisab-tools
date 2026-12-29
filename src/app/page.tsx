@@ -1,6 +1,6 @@
 "use client";
 
-import { Image as ImageIcon, Code, Type, Clock, Search, Wand2, QrCode, Sparkles, Rocket, Cable } from "lucide-react";
+import { Image as ImageIcon, Code, Type, Clock, Search, Wand2, QrCode, Sparkles, Rocket, Cable, ClipboardList, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -10,6 +10,13 @@ import { GlobalSearch } from "@/components/GlobalSearch";
 function HomeContent() {
   const searchParams = useSearchParams();
   const searchQuery = searchParams.get("q") || "";
+
+  const factoryShortcuts = [
+    { label: "1. Raw Cable", href: "/cable-calculator", style: "bg-slate-900 text-white hover:bg-slate-800" },
+    { label: "2. Data Cable", href: "/cable-calculator?tab=ready", style: "bg-emerald-600 text-white hover:bg-emerald-700" },
+    { label: "3. Orders & Live", href: "/cable-calculator?tab=orders", style: "bg-blue-600 text-white hover:bg-blue-700" },
+    { label: "Supervisor Board", href: "/supervisor", style: "bg-white text-slate-800 border border-amber-300 hover:bg-amber-100/60" },
+  ];
 
   const tools = [
     {
@@ -21,26 +28,6 @@ function HomeContent() {
       color: "bg-blue-500 shadow-blue-500/20",
       cardBg: "bg-blue-50 border-blue-200",
       badgeColor: "text-blue-600 bg-blue-100/50 border-blue-200",
-    },
-    {
-      title: "Cable & Wire Calculator",
-      description: "Calculate copper (SWG/micron), multistrand house wire & multi-core cable weight and ₹ costing.",
-      icon: <Cable className="w-5 h-5 text-white" />,
-      href: "/cable-calculator",
-      category: "Utility",
-      color: "bg-amber-600 shadow-amber-600/20",
-      cardBg: "bg-amber-50 border-amber-200",
-      badgeColor: "text-amber-700 bg-amber-100/50 border-amber-200",
-    },
-    {
-      title: "Data Cable Costing",
-      description: "Ready data cable per-piece cost: Roll rate, Type-C/Micro, soldering, moulding, testing & packing.",
-      icon: <Cable className="w-5 h-5 text-white" />,
-      href: "/cable-calculator?tab=ready",
-      category: "Utility",
-      color: "bg-emerald-600 shadow-emerald-600/20",
-      cardBg: "bg-emerald-50 border-emerald-200",
-      badgeColor: "text-emerald-700 bg-emerald-100/50 border-emerald-200",
     },
     {
       title: "Age Calculator",
@@ -131,29 +118,69 @@ function HomeContent() {
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-3 md:gap-4">
-      {/* Hero Section */}
-      <section className="flex flex-col items-center text-center gap-1.5 md:gap-2.5 px-1 w-full pt-1 md:pt-4">
-        
-        {/* Title & Subtitle (Compact single-line on mobile & tablet) */}
-        <div className="w-full">
-          <h1 className="text-[21px] sm:text-3xl md:text-4xl lg:text-[38px] xl:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            Superfast Free{" "}
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-2 sm:gap-3">
+      {/* Compact Hero & Mobile Search */}
+      <section className="flex flex-col items-center text-center gap-1.5 px-1 w-full">
+        <div className="w-full flex items-center justify-center gap-2">
+          <h1 className="text-base sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
+            Superfast{" "}
             <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Online Tools</span>
           </h1>
-          <p className="mt-0.5 md:mt-2 text-[11px] sm:text-sm md:text-base text-slate-600 max-w-2xl mx-auto font-medium leading-snug px-1">
-            High-performance utilities. 100% Secure &amp; Local Processing.
-          </p>
+          <span className="hidden sm:inline text-xs text-slate-500 font-medium">
+            • 100% Secure &amp; Local
+          </span>
         </div>
 
-        {/* Mobile Search */}
-        <div className="w-full md:hidden mt-0.5">
+        <div className="w-full md:hidden">
           <GlobalSearch className="w-full" />
         </div>
-
       </section>
 
-      {/* Tools Grid (2-col compact on mobile, 4-col on desktop) */}
+      {/* Main Featured Factory Suite (Compact) */}
+      {(!searchQuery || "cable wire data order supervisor".includes(searchQuery.toLowerCase())) && (
+        <section className="rounded-2xl sm:rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 p-3 sm:p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                <Cable className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="text-sm sm:text-lg font-black text-slate-900 leading-tight">Cable &amp; Wire Calculator</h2>
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">
+                    Factory Suite
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
+                  Raw Wire SWG • Data Cable Rates • Orders &amp; Live Machines
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/cable-calculator"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-900 shrink-0"
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Open</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+            {factoryShortcuts.map((btn) => (
+              <Link
+                key={btn.href}
+                href={btn.href}
+                className={`px-2 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold text-center transition shadow-2xs ${btn.style}`}
+              >
+                {btn.label}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Other Tools Grid */}
       <section>
         {filteredTools.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 px-0">
@@ -161,18 +188,20 @@ function HomeContent() {
               <Link
                 key={idx}
                 href={tool.href}
-                className={`group relative flex flex-col p-3 sm:p-4 rounded-2xl sm:rounded-[20px] border shadow-[0_4px_20px_rgb(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-1 active:scale-95 ${tool.cardBg}`}
+                className={`group relative flex flex-col p-2.5 sm:p-3.5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${tool.cardBg}`}
               >
-                <div className="flex items-start justify-between gap-1 mb-2 sm:mb-3">
-                  <div className={`p-2 sm:p-2.5 rounded-xl sm:rounded-[14px] shadow-md flex-shrink-0 group-hover:scale-110 transition-transform duration-300 ${tool.color}`}>
+                <div className="flex items-center gap-2 mb-1">
+                  <div className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl shadow-xs shrink-0 ${tool.color}`}>
                     {tool.icon}
                   </div>
-                  <span className={`text-[8px] sm:text-[9px] font-extrabold px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-md border uppercase tracking-wider ${tool.badgeColor}`}>
-                    {tool.category}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-extrabold text-[12px] sm:text-[14px] text-slate-800 leading-tight truncate">{tool.title}</h3>
+                    <span className={`inline-block text-[8px] font-extrabold px-1.5 py-0.2 rounded border uppercase tracking-wider mt-0.5 ${tool.badgeColor}`}>
+                      {tool.category}
+                    </span>
+                  </div>
                 </div>
-                <h3 className="font-extrabold text-[13px] sm:text-[15px] text-slate-800 mb-1 leading-tight">{tool.title}</h3>
-                <p className="text-[11px] sm:text-[12px] text-slate-500 font-medium flex-1 leading-snug line-clamp-2">
+                <p className="text-[11px] text-slate-500 font-medium leading-snug line-clamp-1 sm:line-clamp-2">
                   {tool.description}
                 </p>
               </Link>

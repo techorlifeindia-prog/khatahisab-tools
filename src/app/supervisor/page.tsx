@@ -4,15 +4,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, LogOut, RefreshCw } from "lucide-react";
+import { ClipboardList, Clock, LogOut, RefreshCw } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
 import { toTitleCase } from "@/app/cable-calculator/dataCableStores";
 import ProductionOrdersView from "@/app/cable-calculator/ProductionOrdersView";
+import HourlyProductionTab from "./HourlyProductionTab";
 import type { ProductionOrder } from "@/app/cable-calculator/dataCableMath";
 
 export default function SupervisorBoardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<"orders" | "hourly">("orders");
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [ownerEmail, setOwnerEmail] = useState("");
   const [loading, setLoading] = useState(true);
@@ -65,6 +67,7 @@ export default function SupervisorBoardPage() {
         }
         setOrders(Array.isArray(data.orders) ? data.orders : []);
         setOwnerEmail(data.ownerEmail || "");
+        if (localStorage.getItem("kh_sup_main_tab") === "hourly") setActiveTab("hourly");
       })
       .catch(() => {
         if (!cancelled) setErrorMsg("Network error loading production orders");
@@ -153,13 +156,39 @@ export default function SupervisorBoardPage() {
           {errorMsg}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs">
-          <ProductionOrdersView
-            orders={orders}
-            onSaveOrder={handleSaveOrder}
-            onDeleteOrder={() => {}}
-            supervisorMode
-          />
+        <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-3">
+          <div className="flex gap-2 p-1 rounded-xl bg-slate-100">
+            {[
+              { id: "orders" as const, label: "1. Production Orders", icon: <ClipboardList className="w-3.5 h-3.5" /> },
+              { id: "hourly" as const, label: "2. Hourly Machine Log", icon: <Clock className="w-3.5 h-3.5" /> },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(t.id);
+                  localStorage.setItem("kh_sup_main_tab", t.id);
+                }}
+                className={`flex-1 py-2 px-3 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition ${
+                  activeTab === t.id ? "bg-slate-900 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {activeTab === "orders" ? (
+            <ProductionOrdersView
+              orders={orders}
+              onSaveOrder={handleSaveOrder}
+              onDeleteOrder={() => {}}
+              supervisorMode
+            />
+          ) : (
+            <HourlyProductionTab orders={orders} onOrdersSynced={setOrders} />
+          )}
         </div>
       )}
     </div>

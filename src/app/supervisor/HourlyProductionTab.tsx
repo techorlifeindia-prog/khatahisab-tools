@@ -1,0 +1,799 @@
+// [TL-SUP-F-CM: Supervisor Hourly Machine & Worker Log Tab]
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocalPref } from "@/lib/useLocalPref";
+import {
+  BarChart3,
+  Bell,
+  BellOff,
+  Camera,
+  CheckCircle2,
+  Eye,
+  MessageCircle,
+  QrCode,
+  Settings2,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import MachineQrSetupModal from "./MachineQrSetupModal";
+import QrScannerModal from "./QrScannerModal";
+import { compressDisplayPhoto, getTargetTone, playAlarmChime } from "./hourlyHelpers";
+import type { ProductionOrder } from "@/app/cable-calculator/dataCableMath";
+import type {
+  FactoryMachine,
+  FactoryMould,
+  FactoryWorker,
+  HourlyProductionLog,
+} from "@/app/api/supervisor-hourly/route";
+
+interface Props {
+  orders: ProductionOrder[];
+  onOrdersSynced: (nextOrders: ProductionOrder[]) => void;
+}
+
+export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
+  const [machines, setMachines] = useState<FactoryMachine[]>([]);
+  const [workers, setWorkers] = useState<FactoryWorker[]>([]);
+  const [moulds, setMoulds] = useState<FactoryMould[]>([]);
+  const [logs, setLogs] = useState<HourlyProductionLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  // Entry form state
+  const [machineId, setMachineId] = useState("");
+  const [workerId, setWorkerId] = useState("");
+  const [mouldId, setMouldId] = useState("");
+  const [orderId, setOrderId] = useState("");
+  const [prevCounter, setPrevCounter] = useState("");
+  const [currCounter, setCurrCounter] = useState("");
+  const [qtyPcs, setQtyPcs] = useState("");
+  const [rejectPcs, setRejectPcs] = useState("0");
+  const [proofImage, setProofImage] = useState("");
+  const [ocrStatus, setOcrStatus] = useState("");
+  const [toastMsg, setToastMsg] = useState("");
+
+  // Alarm & Wake Lock state (zero-flicker persisted prefs)
+  const [alarmPref, setAlarmPref] = useLocalPref("kh_sup_alarm_on", "0");
+  const alarmOn = alarmPref === "1";
+  const [alarmDue, setAlarmDue] = useState(false);
+  const [intervalPref, setIntervalPref] = useLocalPref("kh_sup_alarm_min", "60");
+  const intervalMin = intervalPref === "120" ? 120 : 60;
+
+  // Modals & Form visibility (zero-flicker persisted prefs)
+  const [setupPref, setSetupPref] = useLocalPref("kh_sup_setup_open", "0");
+  const setupOpen = setupPref === "1";
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [previewImg, setPreviewImg] = useState("");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [showReport, setShowReport] = useState(false);
+  const [formPref, setFormPref] = useLocalPref("kh_sup_show_form", "1");
+  const showForm = formPref !== "0";
+  const [filterDate, setFilterDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // [TL-SUP-F-CM-02: Load Machines, Workers & Logs]
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/supervisor-hourly")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            machines?: FactoryMachine[];
+            workers?: FactoryWorker[];
+            moulds?: FactoryMould[];
+            logs?: HourlyProductionLog[];
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          const mList = Array.isArray(data.machines) ? data.machines : [];
+          const wList = Array.isArray(data.workers) ? data.workers : [];
+          const dList = Array.isArray(data.moulds) ? data.moulds : [];
+          setMachines(mList);
+          setWorkers(wList);
+          setMoulds(dList);
+          setLogs(Array.isArray(data.logs) ? data.logs : []);
+          if (mList[0]) {
+            setMachineId(mList[0].id);
+            if (mList[0].activeWorkerId) setWorkerId(mList[0].activeWorkerId);
+            if (mList[0].activeMouldId) setMouldId(mList[0].activeMouldId);
+            if (typeof mList[0].lastCounter === "number") setPrevCounter(String(mList[0].lastCounter));
+          }
+          if (wList[0]) setWorkerId((prev) => prev || wList[0].id);
+        }
+      )
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // [TL-SUP-F-CM-03: Hourly Alarm Timer + Screen Wake Lock]
+  useEffect(() => {
+    if (!alarmOn) return;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> };
+    };
+    nav.wakeLock?.request("screen").then((wl) => { wakeLock = wl; }).catch(() => {});
+    const timer = window.setInterval(() => {
+      setAlarmDue(true);
+      setFormPref("1");
+      playAlarmChime();
+    }, intervalMin * 60 * 1000);
+    return () => {
+      window.clearInterval(timer);
+      wakeLock?.release().catch(() => {});
+    };
+  }, [alarmOn, intervalMin, setFormPref]);
+
+  const activeMachine = useMemo(
+    () => machines.find((m) => m.id === machineId),
+    [machines, machineId]
+  );
+  const activeMould = useMemo(
+    () => moulds.find((d) => d.id === mouldId),
+    [moulds, mouldId]
+  );
+  const effectiveCavity = activeMould?.cavity || activeMachine?.cavity || 1;
+  const effectiveShotsTarget = activeMachine?.targetPerHour || 180;
+  const effectiveTarget = effectiveShotsTarget * effectiveCavity;
+
+  const selectMachine = (m: FactoryMachine) => {
+    setMachineId(m.id);
+    if (m.activeWorkerId) setWorkerId(m.activeWorkerId);
+    setMouldId(m.activeMouldId || "");
+    setPrevCounter(typeof m.lastCounter === "number" ? String(m.lastCounter) : "");
+    setCurrCounter("");
+  };
+
+  // [TL-SUP-F-CM-04: Camera QR Scanner Lifecycle]
+  const applyQrPayload = useCallback(
+    (raw: string) => {
+      if (raw.startsWith("KH-M:")) {
+        const id = raw.slice(5);
+        const found = machines.find((m) => m.id === id);
+        if (found) {
+          selectMachine(found);
+          setToastMsg(`Machine selected: ${found.name}`);
+          setScannerOpen(false);
+          return true;
+        }
+      }
+      if (raw.startsWith("KH-W:")) {
+        const id = raw.slice(5);
+        const found = workers.find((w) => w.id === id);
+        if (found) {
+          setWorkerId(found.id);
+          setToastMsg(`Worker selected: ${found.name}`);
+          setScannerOpen(false);
+          return true;
+        }
+      }
+      if (raw.startsWith("KH-D:")) {
+        const id = raw.slice(5);
+        const found = moulds.find((d) => d.id === id);
+        if (found) {
+          setMouldId(found.id);
+          setToastMsg(`Mould selected: ${found.name} (${found.cavity}x)`);
+          setScannerOpen(false);
+          return true;
+        }
+      }
+      return false;
+    },
+    [machines, workers, moulds]
+  );
+
+  // [TL-SUP-F-CM-05: Molding Display Photo AI Auto-Read]
+  const handleCounterChange = (nextCurr: string, nextPrev = prevCounter, cavOverride?: number) => {
+    setCurrCounter(nextCurr);
+    const c = Number(nextCurr);
+    const p = Number(nextPrev);
+    const cav = cavOverride || effectiveCavity;
+    if (Number.isFinite(c) && Number.isFinite(p) && c > p) {
+      setQtyPcs(String((c - p) * cav));
+    }
+  };
+
+  const handleDisplayPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setOcrStatus("Reading counter display...");
+    try {
+      const compressed = await compressDisplayPhoto(file);
+      setProofImage(compressed);
+      const res = await fetch("/api/supervisor-ocr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: compressed }),
+      });
+      const data = (await res.json()) as {
+        counter?: number | null;
+        latestSlot?: string | null;
+        latestSlotQty?: number | null;
+        confidence?: string;
+      };
+      if (typeof data.counter === "number") {
+        handleCounterChange(String(data.counter));
+        const cav = effectiveCavity;
+        if (!prevCounter && typeof data.latestSlotQty === "number" && data.latestSlotQty > 0) {
+          setQtyPcs(String(data.latestSlotQty * cav));
+        }
+        const slotNote =
+          data.latestSlot && typeof data.latestSlotQty === "number"
+            ? ` • Slot ${data.latestSlot}: ${data.latestSlotQty} shots`
+            : "";
+        setOcrStatus(`AI read Total: ${data.counter}${slotNote} (${data.confidence || "ok"}) — verify & save`);
+      } else {
+        setOcrStatus("Photo attached — enter counter or Qty manually.");
+      }
+    } catch {
+      setOcrStatus("Photo read failed — enter Qty manually.");
+    }
+  };
+
+  // [TL-SUP-F-CM-06: Save Hourly Entry & Setup]
+  const handleSaveLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const qty = Number(qtyPcs);
+    if (!machineId || !workerId || !Number.isFinite(qty) || qty <= 0) {
+      setToastMsg("Select Machine, Worker & valid Qty (>0)");
+      return;
+    }
+    setSaving(true);
+    try {
+      const linkedOrder = orders.find((o) => o.id === orderId);
+      const res = await fetch("/api/supervisor-hourly", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          machineId,
+          workerId,
+          mouldId: activeMould?.id,
+          mouldName: activeMould?.name,
+          orderId: linkedOrder?.id,
+          orderLabel: linkedOrder ? `${linkedOrder.customerName} • ${linkedOrder.cableTitle}` : undefined,
+          prevCounter: prevCounter ? Number(prevCounter) : undefined,
+          currCounter: currCounter ? Number(currCounter) : undefined,
+          cavity: effectiveCavity,
+          targetPcs: effectiveTarget,
+          qtyPcs: qty,
+          rejectPcs: Math.max(0, Number(rejectPcs) || 0),
+          proofImage: proofImage || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        machines?: FactoryMachine[];
+        logs?: HourlyProductionLog[];
+        orders?: ProductionOrder[];
+      };
+      if (res.ok) {
+        if (Array.isArray(data.machines)) setMachines(data.machines);
+        if (Array.isArray(data.logs)) setLogs(data.logs);
+        if (Array.isArray(data.orders)) onOrdersSynced(data.orders);
+        if (currCounter) setPrevCounter(currCounter);
+        setCurrCounter("");
+        setQtyPcs("");
+        setRejectPcs("0");
+        setProofImage("");
+        setOcrStatus("");
+        setAlarmDue(false);
+        setToastMsg("Hourly entry saved!");
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveSetup = async (nextM: FactoryMachine[], nextW: FactoryWorker[], nextD: FactoryMould[]) => {
+    const res = await fetch("/api/supervisor-hourly", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ machines: nextM, workers: nextW, moulds: nextD }),
+    });
+    if (res.ok) {
+      setMachines(nextM);
+      setWorkers(nextW);
+      setMoulds(nextD);
+      if (!machineId && nextM[0]) setMachineId(nextM[0].id);
+      if (!workerId && nextW[0]) setWorkerId(nextW[0].id);
+    }
+  };
+
+  const handleDeleteLog = async () => {
+    if (!deleteId) return;
+    const res = await fetch(`/api/supervisor-hourly?logId=${encodeURIComponent(deleteId)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { logs?: HourlyProductionLog[] };
+      if (Array.isArray(data.logs)) setLogs(data.logs);
+    }
+    setDeleteId(null);
+  };
+
+  const dayLogs = useMemo(() => logs.filter((l) => l.date === filterDate), [logs, filterDate]);
+  const totalDayPcs = dayLogs.reduce((s, l) => s + l.qtyPcs, 0);
+  const totalDayReject = dayLogs.reduce((s, l) => s + l.rejectPcs, 0);
+  const workerTotals = useMemo(() => {
+    const map = new Map<string, { name: string; pcs: number; target: number; rej: number }>();
+    dayLogs.forEach((l) => {
+      const cur = map.get(l.workerName) || { name: l.workerName, pcs: 0, target: 0, rej: 0 };
+      cur.pcs += l.qtyPcs;
+      cur.target += l.targetPcs || 0;
+      cur.rej += l.rejectPcs;
+      map.set(l.workerName, cur);
+    });
+    return Array.from(map.values()).sort((a, b) => b.pcs - a.pcs);
+  }, [dayLogs]);
+  const hourlyChart = useMemo(() => {
+    const map = new Map<string, { hour: string; pcs: number; target: number }>();
+    dayLogs.forEach((l) => {
+      const cur = map.get(l.hourSlot) || { hour: l.hourSlot, pcs: 0, target: 0 };
+      cur.pcs += l.qtyPcs;
+      cur.target += l.targetPcs || 0;
+      map.set(l.hourSlot, cur);
+    });
+    return Array.from(map.values()).sort((a, b) => a.hour.localeCompare(b.hour));
+  }, [dayLogs]);
+  const activeOrders = useMemo(() => orders.filter((o) => o.status !== "completed"), [orders]);
+
+  const shareDailyReport = () => {
+    const lines = [
+      `*DAILY PRODUCTION REPORT (${filterDate})*`,
+      `• Total Ready: *${totalDayPcs.toLocaleString("en-IN")} pcs* | Reject: ${totalDayReject}`,
+      "",
+      "*Worker Summary:*",
+      ...workerTotals.map((w) => {
+        const pct = w.target > 0 ? ` (${Math.round((w.pcs / w.target) * 100)}%)` : "";
+        return `• ${w.name}: ${w.pcs}${w.target > 0 ? `/${w.target}` : " pcs"}${pct}`;
+      }),
+      "",
+      "*Hourly Breakdown:*",
+      ...hourlyChart.map((h) => `• ${h.hour}: ${h.pcs}${h.target > 0 ? `/${h.target}` : " pcs"}`),
+    ];
+    window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Top Controls: Single Compact Row */}
+      <div className="flex items-center justify-between gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1.5 overflow-x-auto">
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !alarmOn;
+              setAlarmPref(next ? "1" : "0");
+              setAlarmDue(false);
+              if (next) playAlarmChime();
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+              alarmOn ? "bg-emerald-600 text-white" : "bg-white border border-slate-200 text-slate-700"
+            }`}
+          >
+            {alarmOn ? <Bell className="w-3 h-3" /> : <BellOff className="w-3 h-3" />}
+            <span>{alarmOn ? "Alarm ON" : "Alarm OFF"}</span>
+          </button>
+          <select
+            value={intervalMin}
+            onChange={(e) => setIntervalPref(e.target.value)}
+            className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700"
+            aria-label="Alarm interval"
+          >
+            <option value={60}>1h</option>
+            <option value={120}>2h</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setFormPref(showForm ? "0" : "1")}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+              showForm ? "bg-slate-200 text-slate-800" : "bg-emerald-600 text-white"
+            }`}
+          >
+            <span>{showForm ? "Hide Form" : "+ Entry"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setFormPref("1"); setScannerOpen(true); }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-extrabold"
+          >
+            <QrCode className="w-3 h-3" />
+            <span>Scan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSetupPref("1")}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700"
+          >
+            <Settings2 className="w-3 h-3" />
+            <span>Setup</span>
+          </button>
+        </div>
+      </div>
+
+      {alarmDue && (
+        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-xs font-extrabold text-amber-900">
+          <span>⏰ Hourly Entry Due! Update Machine & Worker production count now.</span>
+          <button type="button" onClick={() => setAlarmDue(false)} className="px-2 py-1 rounded-lg bg-amber-200 text-amber-900">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {toastMsg && (
+        <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-800 flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {toastMsg}</span>
+          <button type="button" onClick={() => setToastMsg("")}><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
+
+      {/* Quick 5-Second Entry Form (Collapsible, no flicker while loading) */}
+      {!loading && showForm && <form onSubmit={handleSaveLog} className="rounded-2xl border border-slate-200 p-3 space-y-2.5 bg-white">
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">1. Machine</label>
+            <select
+              value={machineId}
+              onChange={(e) => {
+                const found = machines.find((m) => m.id === e.target.value);
+                if (found) selectMachine(found);
+              }}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-slate-900 outline-none focus:border-slate-900"
+            >
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-[10px] font-extrabold text-slate-500 uppercase">2. Worker</label>
+              {workers.length === 0 && (
+                <button type="button" onClick={() => setSetupPref("1")} className="text-[10px] font-extrabold text-blue-600 underline">
+                  + Add
+                </button>
+              )}
+            </div>
+            <select
+              value={workerId}
+              onChange={(e) => setWorkerId(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-slate-900 outline-none focus:border-blue-600"
+            >
+              {workers.length === 0 ? (
+                <option value="">No workers</option>
+              ) : (
+                workers.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+        </div>
+
+        {moulds.length > 0 && (
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
+              3. Mould / Die ({effectiveCavity}x • {effectiveTarget}/hr)
+            </label>
+            <select
+              value={mouldId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setMouldId(nextId);
+                const nextMould = moulds.find((d) => d.id === nextId);
+                const nextCav = nextMould?.cavity || activeMachine?.cavity || 1;
+                if (currCounter) handleCounterChange(currCounter, prevCounter, nextCav);
+              }}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-extrabold text-slate-900 outline-none focus:border-amber-600"
+            >
+              <option value="">
+                Machine Default ({activeMachine?.cavity || 1}x • {(activeMachine?.cavity || 1) * (activeMachine?.targetPerHour || 180)} pcs/hr)
+              </option>
+              {moulds.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.cavity}x • {d.cavity * effectiveShotsTarget} pcs/hr)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Counter AI Photo + Qty Inputs */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 mb-1">Prev Counter</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={prevCounter}
+              onChange={(e) => {
+                const v = e.target.value.replace(/\D/g, "");
+                setPrevCounter(v);
+                handleCounterChange(currCounter, v);
+              }}
+              placeholder="Optional"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 mb-1">Curr Counter</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={currCounter}
+              onChange={(e) => handleCounterChange(e.target.value.replace(/\D/g, ""))}
+              placeholder="Photo / Type"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 mb-1">
+              Ready Pcs ({effectiveCavity}x) *
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={qtyPcs}
+              onChange={(e) => setQtyPcs(e.target.value.replace(/\D/g, ""))}
+              placeholder="e.g. 150"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-blue-300 bg-blue-50/40 text-xs font-black text-slate-900"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-extrabold text-slate-500 mb-1">Reject Pcs</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={rejectPcs}
+              onChange={(e) => setRejectPcs(e.target.value.replace(/\D/g, ""))}
+              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-red-600"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleDisplayPhoto} className="hidden" />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-xs font-extrabold text-violet-700"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <Sparkles className="w-3 h-3" />
+            <span>Display Photo AI</span>
+          </button>
+
+          <select
+            value={orderId}
+            onChange={(e) => setOrderId(e.target.value)}
+            className="flex-1 min-w-[160px] px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
+          >
+            <option value="">No Order Link (General Stock)</option>
+            {activeOrders.map((o) => (
+              <option key={o.id} value={o.id}>
+                Link Order: {o.customerName} ({o.readyPcs || 0}/{o.qtyPcs})
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black"
+          >
+            {saving ? "Saving..." : "Save Entry"}
+          </button>
+        </div>
+
+        {(ocrStatus || proofImage) && (
+          <div className="flex items-center gap-2 text-[11px] font-bold text-violet-700 bg-violet-50 px-2.5 py-1.5 rounded-xl">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {proofImage && <img src={proofImage} alt="Display proof" className="w-8 h-8 rounded object-cover border border-violet-200" />}
+            <span>{ocrStatus || "Display photo attached"}</span>
+          </div>
+        )}
+      </form>}
+
+      {/* Summary & Daily Logs */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2 text-xs font-extrabold">
+          <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+            Today: {totalDayPcs.toLocaleString("en-IN")} pcs
+          </span>
+          <span className="px-2.5 py-1 rounded-xl bg-red-50 text-red-700 border border-red-200">
+            Reject: {totalDayReject}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {dayLogs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowReport((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-extrabold transition ${
+                showReport ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Report</span>
+            </button>
+          )}
+          <input
+            type="date"
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+            className="px-2.5 py-1 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
+          />
+        </div>
+      </div>
+
+      {showReport && hourlyChart.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-slate-800">Hourly Output Graph ({filterDate})</span>
+            <button
+              type="button"
+              onClick={shareDailyReport}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold"
+            >
+              <MessageCircle className="w-3 h-3" />
+              <span>WhatsApp Report</span>
+            </button>
+          </div>
+          <div className="space-y-1.5">
+            {hourlyChart.map((h) => {
+              const pct = h.target > 0 ? Math.min(100, Math.round((h.pcs / h.target) * 100)) : 100;
+              const tone = getTargetTone(h.target > 0 ? pct : null);
+              return (
+                <div key={h.hour} className="flex items-center gap-2 text-[11px]">
+                  <span className="w-11 font-mono font-bold text-slate-600 shrink-0">{h.hour}</span>
+                  <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${Math.max(4, pct)}%` }} />
+                  </div>
+                  <span className={`w-20 text-right font-extrabold shrink-0 ${tone.text}`}>
+                    {h.pcs}{h.target > 0 ? `/${h.target}` : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {workerTotals.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {workerTotals.map((wt) => {
+            const pct = wt.target > 0 ? Math.round((wt.pcs / wt.target) * 100) : null;
+            const tone = getTargetTone(pct);
+            return (
+              <span key={wt.name} className={`px-2.5 py-1 rounded-xl border text-[11px] font-extrabold ${tone.badge}`}>
+                {wt.name}: {wt.pcs.toLocaleString("en-IN")}
+                {wt.target > 0 ? `/${wt.target.toLocaleString("en-IN")} (${pct}%)` : " pcs"}
+                {wt.rej > 0 ? ` • Rej ${wt.rej}` : ""}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="py-6 text-center text-xs font-bold text-slate-400">Loading hourly logs...</div>
+      ) : dayLogs.length === 0 ? (
+        <div className="py-6 text-center text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+          No hourly entries for {filterDate} yet.
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          {dayLogs.map((l) => {
+            const pct = l.targetPcs ? Math.min(100, Math.round((l.qtyPcs / l.targetPcs) * 100)) : null;
+            const tone = getTargetTone(pct);
+            return (
+              <div key={l.id} className="rounded-xl border border-slate-200 bg-slate-50/50 overflow-hidden">
+                <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-slate-900 truncate">
+                      {l.hourSlot} • {l.machineName} → {l.workerName}
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-500 truncate">
+                      {l.mouldName ? `${l.mouldName} (${l.cavity}x) • ` : ""}
+                      {typeof l.currCounter === "number" ? `Counter ${l.prevCounter ?? 0}→${l.currCounter} • ` : ""}
+                      {l.orderLabel || "General Production"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      <div className={`text-xs font-black ${tone.text}`}>
+                        +{l.qtyPcs}{l.targetPcs ? `/${l.targetPcs} (${pct}%)` : " pcs"}
+                      </div>
+                      {l.rejectPcs > 0 && <div className="text-[10px] font-bold text-red-600">Rej: {l.rejectPcs}</div>}
+                    </div>
+                    {l.proofImage && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewImg(l.proofImage || "")}
+                        className="p-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100"
+                        title="View Display Photo"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteId(l.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {pct !== null && (
+                  <div className="h-1 bg-slate-200/70 w-full">
+                    <div className={`h-full ${tone.bar}`} style={{ width: `${Math.max(3, pct)}%` }} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <MachineQrSetupModal
+        open={setupOpen}
+        machines={machines}
+        workers={workers}
+        moulds={moulds}
+        onSaveSetup={handleSaveSetup}
+        onClose={() => setSetupPref("0")}
+      />
+
+      <QrScannerModal
+        open={scannerOpen}
+        machines={machines}
+        workers={workers}
+        moulds={moulds}
+        onScan={applyQrPayload}
+        onClose={() => setScannerOpen(false)}
+      />
+
+      {previewImg && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/75 p-4" onClick={() => setPreviewImg("")}>
+            <div onClick={(e) => e.stopPropagation()} className="max-w-md w-full bg-white rounded-2xl p-2 space-y-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewImg} alt="Machine display proof" className="w-full rounded-xl" />
+              <button type="button" onClick={() => setPreviewImg("")} className="w-full py-2 rounded-xl bg-slate-900 text-white text-xs font-extrabold">
+                Close
+              </button>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        title="Delete Hourly Log?"
+        message="Remove this hourly production entry?"
+        confirmLabel="Delete"
+        onConfirm={handleDeleteLog}
+        onCancel={() => setDeleteId(null)}
+      />
+    </div>
+  );
+}

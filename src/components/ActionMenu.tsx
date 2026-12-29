@@ -23,9 +23,11 @@ interface MenuCoords {
 export default function ActionMenu({
   items,
   ariaLabel = "Item actions",
+  menuZClass = "z-[120]",
 }: {
   items: ActionMenuItem[];
   ariaLabel?: string;
+  menuZClass?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<MenuCoords | null>(null);
@@ -97,7 +99,7 @@ export default function ActionMenu({
               right: coords.right,
               transform: coords.openUp ? "translateY(-100%)" : undefined,
             }}
-            className="fixed z-[120] flex flex-col w-32 bg-white rounded-xl border border-slate-200 shadow-xl p-1 gap-0.5"
+            className={`fixed ${menuZClass} flex flex-col w-32 bg-white rounded-xl border border-slate-200 shadow-xl p-1 gap-0.5`}
           >
             {items.map((item) => (
               <button
