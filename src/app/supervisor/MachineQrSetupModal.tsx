@@ -152,21 +152,23 @@ export default function MachineQrSetupModal({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4"
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4 print:static print:bg-white print:p-0"
         onClick={onClose}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full h-full sm:h-auto sm:max-w-3xl sm:max-h-[92vh] bg-white sm:rounded-2xl border-0 sm:border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+          className="w-full h-full sm:h-auto sm:max-w-3xl sm:max-h-[92vh] bg-white sm:rounded-2xl border-0 sm:border border-slate-200 shadow-2xl flex flex-col overflow-hidden print:max-w-none print:max-h-none print:border-0 print:shadow-none print:rounded-none"
         >
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 print:border-b-0">
             <div>
-              <h2 className="text-sm font-black text-slate-900">Machines, Workers & QR Cards</h2>
-              <p className="text-[11px] font-semibold text-slate-500">
-                Print & stick QR on each machine/worker ID for 5-sec scan
+              <h2 className="text-sm font-black text-slate-900">
+                {tab === "machines" ? "Machine QR Stickers" : tab === "workers" ? "Worker QR Stickers" : "Mould / Die QR Stickers"}
+              </h2>
+              <p className="text-[11px] font-semibold text-slate-500 print:hidden">
+                Print &amp; stick QR on each machine/worker ID for 5-sec scan
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 print:hidden">
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -186,7 +188,7 @@ export default function MachineQrSetupModal({
             </div>
           </div>
 
-          <div className="px-4 pt-3 flex gap-1.5">
+          <div className="px-4 pt-3 flex gap-1.5 print:hidden">
             {(["machines", "workers", "moulds"] as const).map((t) => (
               <button
                 key={t}
@@ -210,7 +212,7 @@ export default function MachineQrSetupModal({
             ))}
           </div>
 
-          <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2">
+          <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2 print:hidden">
             <input
               type="text"
               value={name}
@@ -277,7 +279,7 @@ export default function MachineQrSetupModal({
             </div>
           </form>
 
-          <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:grid-cols-2 print:gap-4 print:overflow-visible">
             {qrItems.length === 0 ? (
               <p className="col-span-full text-center py-6 text-xs font-bold text-slate-400">
                 No {tab} added yet. Add one above to generate QR code.
@@ -286,34 +288,36 @@ export default function MachineQrSetupModal({
               qrItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center gap-3"
+                  className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center gap-3 print:bg-white print:border-dashed print:border-slate-400 print:break-inside-avoid"
                 >
                   <div className="p-1.5 bg-white rounded-lg border border-slate-200 shrink-0">
-                    <QRCodeSVG value={item.qrVal} size={58} />
+                    <QRCodeSVG value={item.qrVal} size={64} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-black text-slate-900 truncate">{item.title}</div>
                     <div className="text-[11px] font-semibold text-slate-500 truncate">{item.sub}</div>
                     <div className="text-[10px] font-mono text-slate-400 mt-0.5">{item.qrVal}</div>
                   </div>
-                  <ActionMenu
-                    ariaLabel={`${item.title} actions`}
-                    menuZClass="z-[140]"
-                    items={[
-                      {
-                        label: "Edit",
-                        icon: <Pencil className="w-3.5 h-3.5" />,
-                        onClick: () => handleEditStart(item.id),
-                      },
-                      {
-                        label: "Delete",
-                        icon: <Trash2 className="w-3.5 h-3.5" />,
-                        danger: true,
-                        confirmText: `Delete "${item.title}"?`,
-                        onClick: () => handleDelete(item.id),
-                      },
-                    ]}
-                  />
+                  <div className="print:hidden">
+                    <ActionMenu
+                      ariaLabel={`${item.title} actions`}
+                      menuZClass="z-[140]"
+                      items={[
+                        {
+                          label: "Edit",
+                          icon: <Pencil className="w-3.5 h-3.5" />,
+                          onClick: () => handleEditStart(item.id),
+                        },
+                        {
+                          label: "Delete",
+                          icon: <Trash2 className="w-3.5 h-3.5" />,
+                          danger: true,
+                          confirmText: `Delete "${item.title}"?`,
+                          onClick: () => handleDelete(item.id),
+                        },
+                      ]}
+                    />
+                  </div>
                 </div>
               ))
             )}
