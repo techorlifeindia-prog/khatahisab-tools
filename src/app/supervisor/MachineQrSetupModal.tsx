@@ -152,9 +152,11 @@ export default function MachineQrSetupModal({
   return (
     <ModalPortal>
       <div
-        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4 print:static print:bg-white print:p-0"
+        data-qr-print="1"
+        className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/55 backdrop-blur-xs p-0 sm:p-4 print:static print:block print:bg-white print:p-0"
         onClick={onClose}
       >
+        <style>{`@media print { body > *:not([data-qr-print="1"]) { display: none !important; } }`}</style>
         <div
           onClick={(e) => e.stopPropagation()}
           className="w-full h-full sm:h-auto sm:max-w-3xl sm:max-h-[92vh] bg-white sm:rounded-2xl border-0 sm:border border-slate-200 shadow-2xl flex flex-col overflow-hidden print:max-w-none print:max-h-none print:border-0 print:shadow-none print:rounded-none"
