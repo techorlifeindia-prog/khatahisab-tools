@@ -9,6 +9,8 @@ import {
   BellOff,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Eye,
   MessageCircle,
   QrCode,
@@ -52,6 +54,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const [currCounter, setCurrCounter] = useState("");
   const [qtyPcs, setQtyPcs] = useState("");
   const [rejectPcs, setRejectPcs] = useState("0");
+  const [hoursCount, setHoursCount] = useState(1);
+  const [hourSlot, setHourSlot] = useState(() => `${String(new Date().getHours()).padStart(2, "0")}:00`);
   const [proofImage, setProofImage] = useState("");
   const [ocrStatus, setOcrStatus] = useState("");
   const [toastMsg, setToastMsg] = useState("");
@@ -70,6 +74,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const [previewImg, setPreviewImg] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [showReport, setShowReport] = useState(false);
+  const [expandedWorkers, setExpandedWorkers] = useState<Record<string, boolean>>({});
   const [formPref, setFormPref] = useLocalPref("kh_sup_show_form", "1");
   const showForm = formPref !== "0";
   const [filterDate, setFilterDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -138,9 +143,12 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     () => machines.find((m) => m.id === machineId),
     [machines, machineId]
   );
+  const isMouldingMachine = /mold|mould|dai|die/i.test(
+    `${activeMachine?.name || ""} ${activeMachine?.stage || ""}`
+  );
   const activeMould = useMemo(
-    () => moulds.find((d) => d.id === mouldId),
-    [moulds, mouldId]
+    () => (isMouldingMachine ? moulds.find((d) => d.id === mouldId) : undefined),
+    [moulds, mouldId, isMouldingMachine]
   );
   const effectiveCavity = activeMould?.cavity || activeMachine?.cavity || 1;
   const effectiveShotsTarget = activeMachine?.targetPerHour || 180;
@@ -149,9 +157,40 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const selectMachine = (m: FactoryMachine) => {
     setMachineId(m.id);
     if (m.activeWorkerId) setWorkerId(m.activeWorkerId);
-    setMouldId(m.activeMouldId || "");
+    const isMold = /mold|mould|dai|die/i.test(`${m.name} ${m.stage}`);
+    setMouldId(isMold ? m.activeMouldId || "" : "");
     setPrevCounter(typeof m.lastCounter === "number" ? String(m.lastCounter) : "");
     setCurrCounter("");
+  };
+
+  const startNextEntry = (opts: { machineId?: string; workerId: string; mouldId?: string; orderId?: string; currCounter?: number; lastHour?: string; forceHourSlot?: string }) => {
+    const m = machines.find((x) => x.id === opts.machineId) || activeMachine;
+    if (m) {
+      setMachineId(m.id);
+      const isMold = /mold|mould|dai|die/i.test(`${m.name} ${m.stage}`);
+      setMouldId(isMold ? opts.mouldId || m.activeMouldId || "" : "");
+      const prev = typeof opts.currCounter === "number" ? opts.currCounter : m.lastCounter;
+      setPrevCounter(typeof prev === "number" ? String(prev) : "");
+    }
+    const nowHr = new Date().getHours();
+    if (opts.forceHourSlot) {
+      setHoursCount(1);
+      setHourSlot(opts.forceHourSlot);
+    } else {
+      const lastHr = opts.lastHour ? Number(opts.lastHour.slice(0, 2)) : nowHr - 1;
+      const missedHrs = Number.isFinite(lastHr) && nowHr > lastHr ? Math.min(8, nowHr - lastHr) : 1;
+      setHoursCount(missedHrs);
+      setHourSlot(`${String(nowHr).padStart(2, "0")}:00`);
+    }
+    setWorkerId(opts.workerId);
+    if (opts.orderId !== undefined) setOrderId(opts.orderId);
+    setCurrCounter("");
+    setQtyPcs("");
+    setRejectPcs("0");
+    setProofImage("");
+    setOcrStatus("");
+    setFormPref("1");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // [TL-SUP-F-CM-04: Camera QR Scanner Lifecycle]
@@ -264,8 +303,9 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           orderLabel: linkedOrder ? `${linkedOrder.customerName} • ${linkedOrder.cableTitle}` : undefined,
           prevCounter: prevCounter ? Number(prevCounter) : undefined,
           currCounter: currCounter ? Number(currCounter) : undefined,
+          hourSlot,
           cavity: effectiveCavity,
-          targetPcs: effectiveTarget,
+          targetPcs: effectiveTarget * hoursCount,
           qtyPcs: qty,
           rejectPcs: Math.max(0, Number(rejectPcs) || 0),
           proofImage: proofImage || undefined,
@@ -284,6 +324,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         setCurrCounter("");
         setQtyPcs("");
         setRejectPcs("0");
+        setHoursCount(1);
+        setHourSlot(`${String(new Date().getHours()).padStart(2, "0")}:00`);
         setProofImage("");
         setOcrStatus("");
         setAlarmDue(false);
@@ -325,13 +367,14 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const totalDayPcs = dayLogs.reduce((s, l) => s + l.qtyPcs, 0);
   const totalDayReject = dayLogs.reduce((s, l) => s + l.rejectPcs, 0);
   const workerTotals = useMemo(() => {
-    const map = new Map<string, { name: string; pcs: number; target: number; rej: number }>();
+    const map = new Map<string, { workerId: string; name: string; pcs: number; target: number; rej: number; logs: HourlyProductionLog[] }>();
     dayLogs.forEach((l) => {
-      const cur = map.get(l.workerName) || { name: l.workerName, pcs: 0, target: 0, rej: 0 };
+      const cur = map.get(l.workerId) || { workerId: l.workerId, name: l.workerName, pcs: 0, target: 0, rej: 0, logs: [] };
       cur.pcs += l.qtyPcs;
       cur.target += l.targetPcs || 0;
       cur.rej += l.rejectPcs;
-      map.set(l.workerName, cur);
+      cur.logs.push(l);
+      map.set(l.workerId, cur);
     });
     return Array.from(map.values()).sort((a, b) => b.pcs - a.pcs);
   }, [dayLogs]);
@@ -346,6 +389,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     return Array.from(map.values()).sort((a, b) => a.hour.localeCompare(b.hour));
   }, [dayLogs]);
   const activeOrders = useMemo(() => orders.filter((o) => o.status !== "completed"), [orders]);
+  const currentHourSlot = `${String(new Date().getHours()).padStart(2, "0")}:00`;
 
   const shareDailyReport = () => {
     const lines = [
@@ -425,11 +469,39 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
       </div>
 
       {alarmDue && (
-        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-xs font-extrabold text-amber-900">
-          <span>⏰ Hourly Entry Due! Update Machine & Worker production count now.</span>
-          <button type="button" onClick={() => setAlarmDue(false)} className="px-2 py-1 rounded-lg bg-amber-200 text-amber-900">
-            Dismiss
-          </button>
+        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5 text-xs font-extrabold text-amber-900">
+          <div className="flex items-center justify-between gap-2">
+            <span>⏰ Hourly Entry Due! Tap worker for next hour:</span>
+            <button type="button" onClick={() => setAlarmDue(false)} className="px-2 py-0.5 rounded-lg bg-amber-200 text-amber-900 text-[11px]">
+              Dismiss
+            </button>
+          </div>
+          {workers.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {workers.map((w) => {
+                const lastLog = dayLogs.find((l) => l.workerId === w.id);
+                return (
+                  <button
+                    key={w.id}
+                    type="button"
+                    onClick={() =>
+                      startNextEntry({
+                        workerId: w.id,
+                        machineId: lastLog?.machineId,
+                        mouldId: lastLog?.mouldId,
+                        orderId: lastLog?.orderId || "",
+                        currCounter: lastLog?.currCounter,
+                        lastHour: lastLog?.hourSlot,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900"
+                  >
+                    + {w.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -487,7 +559,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           </div>
         </div>
 
-        {moulds.length > 0 && (
+        {isMouldingMachine && moulds.length > 0 && (
           <div>
             <label className="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">
               3. Mould / Die ({effectiveCavity}x • {effectiveTarget}/hr)
@@ -579,6 +651,29 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             <Sparkles className="w-3 h-3" />
             <span>Display Photo AI</span>
           </button>
+
+          <select
+            value={hourSlot}
+            onChange={(e) => setHourSlot(e.target.value)}
+            className="px-2 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
+            title="Hour Slot"
+          >
+            {Array.from({ length: 18 }, (_, i) => {
+              const h = `${String(i + 6).padStart(2, "0")}:00`;
+              return <option key={h} value={h}>{h}</option>;
+            })}
+          </select>
+
+          <select
+            value={hoursCount}
+            onChange={(e) => setHoursCount(Number(e.target.value))}
+            className="px-2 py-2 rounded-xl border border-slate-200 text-xs font-extrabold text-slate-700"
+            title="Hours covered (auto-multiplies target)"
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+              <option key={n} value={n}>{n}h ({effectiveTarget * n})</option>
+            ))}
+          </select>
 
           <select
             value={orderId}
@@ -676,76 +771,142 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         </div>
       )}
 
-      {workerTotals.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {workerTotals.map((wt) => {
-            const pct = wt.target > 0 ? Math.round((wt.pcs / wt.target) * 100) : null;
-            const tone = getTargetTone(pct);
-            return (
-              <span key={wt.name} className={`px-2.5 py-1 rounded-xl border text-[11px] font-extrabold ${tone.badge}`}>
-                {wt.name}: {wt.pcs.toLocaleString("en-IN")}
-                {wt.target > 0 ? `/${wt.target.toLocaleString("en-IN")} (${pct}%)` : " pcs"}
-                {wt.rej > 0 ? ` • Rej ${wt.rej}` : ""}
-              </span>
-            );
-          })}
-        </div>
-      )}
-
       {loading ? (
         <div className="py-6 text-center text-xs font-bold text-slate-400">Loading hourly logs...</div>
-      ) : dayLogs.length === 0 ? (
+      ) : workerTotals.length === 0 ? (
         <div className="py-6 text-center text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-2xl">
           No hourly entries for {filterDate} yet.
         </div>
       ) : (
-        <div className="space-y-1.5">
-          {dayLogs.map((l) => {
-            const pct = l.targetPcs ? Math.min(100, Math.round((l.qtyPcs / l.targetPcs) * 100)) : null;
+        <div className="space-y-2">
+          {workerTotals.map((wg) => {
+            const pct = wg.target > 0 ? Math.min(100, Math.round((wg.pcs / wg.target) * 100)) : null;
             const tone = getTargetTone(pct);
+            const isOpen = Boolean(expandedWorkers[wg.workerId]);
+            const latest = wg.logs[0];
             return (
-              <div key={l.id} className="rounded-xl border border-slate-200 bg-slate-50/50 overflow-hidden">
-                <div className="px-2.5 py-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-black text-slate-900 truncate">
-                      {l.hourSlot} • {l.machineName} → {l.workerName}
-                    </div>
-                    <div className="text-[11px] font-semibold text-slate-500 truncate">
-                      {l.mouldName ? `${l.mouldName} (${l.cavity}x) • ` : ""}
-                      {typeof l.currCounter === "number" ? `Counter ${l.prevCounter ?? 0}→${l.currCounter} • ` : ""}
-                      {l.orderLabel || "General Production"}
+              <div key={wg.workerId} className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+                <div
+                  onClick={() => setExpandedWorkers((prev) => ({ ...prev, [wg.workerId]: !prev[wg.workerId] }))}
+                  className="px-3 py-2 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isOpen ? <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />}
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900 truncate">
+                        {wg.name} <span className="text-slate-400 font-bold">({wg.logs.length})</span>
+                      </div>
+                      <div className="text-[11px] font-semibold text-slate-500 truncate">
+                        Last: {latest.hourSlot} • {latest.machineName}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
                       <div className={`text-xs font-black ${tone.text}`}>
-                        +{l.qtyPcs}{l.targetPcs ? `/${l.targetPcs} (${pct}%)` : " pcs"}
+                        {wg.pcs.toLocaleString("en-IN")}{wg.target > 0 ? `/${wg.target.toLocaleString("en-IN")} (${pct}%)` : " pcs"}
                       </div>
-                      {l.rejectPcs > 0 && <div className="text-[10px] font-bold text-red-600">Rej: {l.rejectPcs}</div>}
+                      {wg.rej > 0 && <div className="text-[10px] font-bold text-red-600">Rej: {wg.rej}</div>}
                     </div>
-                    {l.proofImage && (
+                    {(latest.hourSlot !== currentHourSlot || alarmDue) && (
                       <button
                         type="button"
-                        onClick={() => setPreviewImg(l.proofImage || "")}
-                        className="p-1.5 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100"
-                        title="View Display Photo"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startNextEntry({
+                            machineId: latest.machineId,
+                            workerId: latest.workerId,
+                            mouldId: latest.mouldId,
+                            orderId: latest.orderId || "",
+                            currCounter: latest.currCounter,
+                            lastHour: latest.hourSlot,
+                          });
+                        }}
+                        className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-extrabold"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        + Next
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setDeleteId(l.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
                 {pct !== null && (
-                  <div className="h-1 bg-slate-200/70 w-full">
+                  <div className="h-1 bg-slate-100 w-full">
                     <div className={`h-full ${tone.bar}`} style={{ width: `${Math.max(3, pct)}%` }} />
+                  </div>
+                )}
+                {isOpen && (
+                  <div className="border-t border-slate-100 bg-slate-50/70 divide-y divide-slate-100">
+                    {wg.logs.map((l, idx) => {
+                      const lPct = l.targetPcs ? Math.min(100, Math.round((l.qtyPcs / l.targetPcs) * 100)) : null;
+                      const lTone = getTargetTone(lPct);
+                      const prevLog = wg.logs[idx + 1];
+                      const currHr = Number(l.hourSlot.slice(0, 2));
+                      const prevHr = prevLog ? Number(prevLog.hourSlot.slice(0, 2)) : null;
+                      const gapHrs = prevHr !== null && currHr - prevHr > 1 ? currHr - prevHr - 1 : 0;
+                      const gapStart = prevHr !== null ? `${String(prevHr + 1).padStart(2, "0")}:00` : "";
+                      const gapEnd = `${String(currHr - 1).padStart(2, "0")}:00`;
+                      return (
+                        <div key={l.id}>
+                          <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-800 truncate">
+                                {l.hourSlot} • {l.machineName}{l.mouldName ? ` (${l.mouldName})` : ""}
+                              </div>
+                              <div className="text-[10px] text-slate-500 truncate">
+                                {typeof l.currCounter === "number" ? `Counter ${l.prevCounter ?? 0}→${l.currCounter} • ` : ""}
+                                {l.orderLabel || "General Production"}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className={`font-black ${lTone.text}`}>
+                                +{l.qtyPcs}{l.targetPcs ? `/${l.targetPcs} (${lPct}%)` : " pcs"}
+                              </span>
+                              {l.proofImage && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewImg(l.proofImage || "")}
+                                  className="p-1 rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100"
+                                  title="View Display Photo"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setDeleteId(l.id)}
+                                className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {gapHrs > 0 && prevLog && (
+                            <div className="px-3 py-1 bg-amber-50/90 border-t border-amber-100 flex items-center justify-between gap-2 text-[10px] font-extrabold text-amber-800">
+                              <span>
+                                ⚠️ Missed: {gapStart}{gapHrs > 1 ? `–${gapEnd}` : ""} ({gapHrs}h)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  startNextEntry({
+                                    machineId: prevLog.machineId,
+                                    workerId: l.workerId,
+                                    mouldId: prevLog.mouldId,
+                                    orderId: prevLog.orderId || "",
+                                    currCounter: prevLog.currCounter,
+                                    forceHourSlot: gapStart,
+                                  })
+                                }
+                                className="px-2 py-0.5 rounded bg-amber-200 hover:bg-amber-300 text-amber-950"
+                              >
+                                + Fill {gapStart}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
