@@ -46,16 +46,26 @@ export interface HourlyProductionLog {
   targetPcs?: number;
   qtyPcs: number;
   rejectPcs: number;
+  isOt?: boolean;
   proofImage?: string;
   loggedBy: string;
   createdAt: string;
 }
+
+export interface FactoryShift {
+  startHour: number;
+  lunchHour: number | null;
+  endHour: number;
+}
+
+export const DEFAULT_SHIFT: FactoryShift = { startHour: 9, lunchHour: 13, endHour: 18 };
 
 interface HourlyDoc {
   userEmail: string;
   machines: FactoryMachine[];
   workers: FactoryWorker[];
   moulds?: FactoryMould[];
+  shift?: FactoryShift;
   logs: HourlyProductionLog[];
   updatedAt: Date;
 }
@@ -90,6 +100,7 @@ export async function GET() {
     machines: doc?.machines?.length ? doc.machines : DEFAULT_MACHINES,
     workers: Array.isArray(doc?.workers) ? doc.workers : [],
     moulds: Array.isArray(doc?.moulds) ? doc.moulds : [],
+    shift: doc?.shift || DEFAULT_SHIFT,
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
     ownerEmail: auth.ctx.ownerEmail,
   });
@@ -124,7 +135,7 @@ export async function POST(request: Request) {
   const today = body.date || now.toISOString().slice(0, 10);
 
   const newLog: HourlyProductionLog = {
-    id: `hlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: typeof body.id === "string" && body.id ? body.id : `hlog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     date: today,
     hourSlot: body.hourSlot || `${String(now.getHours()).padStart(2, "0")}:00`,
     machineId: body.machineId,
@@ -148,6 +159,7 @@ export async function POST(request: Request) {
           (mould?.cavity || machine?.cavity || 1),
     qtyPcs: Math.round(body.qtyPcs),
     rejectPcs: typeof body.rejectPcs === "number" && body.rejectPcs >= 0 ? Math.round(body.rejectPcs) : 0,
+    isOt: Boolean(body.isOt),
     proofImage: typeof body.proofImage === "string" ? body.proofImage.slice(0, 350_000) : undefined,
     loggedBy: auth.ctx.staffName,
     createdAt: now.toISOString(),
@@ -165,7 +177,10 @@ export async function POST(request: Request) {
       : m
   );
 
-  const nextLogs = [newLog, ...logs].slice(0, 500);
+  const isEdit = typeof body.id === "string" && logs.some((l) => l.id === body.id);
+  const nextLogs = isEdit
+    ? logs.map((l) => (l.id === body.id ? { ...l, ...newLog, createdAt: l.createdAt } : l))
+    : [newLog, ...logs].slice(0, 500);
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
     { $set: { machines: nextMachines, workers, moulds, logs: nextLogs, updatedAt: now } },
@@ -206,6 +221,7 @@ export async function PATCH(request: Request) {
     machines?: FactoryMachine[];
     workers?: FactoryWorker[];
     moulds?: FactoryMould[];
+    shift?: FactoryShift;
   };
   const client = await getMongoClient();
   const col = client.db().collection<HourlyDoc>(COLLECTION);
@@ -226,14 +242,15 @@ export async function PATCH(request: Request) {
     : Array.isArray(existing?.moulds)
       ? existing.moulds
       : [];
+  const shift = body.shift || existing?.shift || DEFAULT_SHIFT;
 
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
-    { $set: { machines, workers, moulds, logs: existing?.logs || [], updatedAt: new Date() } },
+    { $set: { machines, workers, moulds, shift, logs: existing?.logs || [], updatedAt: new Date() } },
     { upsert: true }
   );
 
-  return NextResponse.json({ machines, workers, moulds });
+  return NextResponse.json({ machines, workers, moulds, shift });
 }
 
 // [TL-SUP-B-API-04: DELETE Hourly Log Entry]

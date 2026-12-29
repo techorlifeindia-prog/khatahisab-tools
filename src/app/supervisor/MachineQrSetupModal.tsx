@@ -7,14 +7,15 @@ import { QRCodeSVG } from "qrcode.react";
 import { Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
-import type { FactoryMachine, FactoryMould, FactoryWorker } from "@/app/api/supervisor-hourly/route";
+import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker } from "@/app/api/supervisor-hourly/route";
 
 interface Props {
   open: boolean;
   machines: FactoryMachine[];
   workers: FactoryWorker[];
   moulds: FactoryMould[];
-  onSaveSetup: (machines: FactoryMachine[], workers: FactoryWorker[], moulds: FactoryMould[]) => Promise<void>;
+  shift: FactoryShift;
+  onSaveSetup: (machines: FactoryMachine[], workers: FactoryWorker[], moulds: FactoryMould[], shift?: FactoryShift) => Promise<void>;
   onClose: () => void;
 }
 
@@ -23,6 +24,7 @@ export default function MachineQrSetupModal({
   machines,
   workers,
   moulds,
+  shift,
   onSaveSetup,
   onClose,
 }: Props) {
@@ -251,6 +253,48 @@ export default function MachineQrSetupModal({
                     : `Moulds (${moulds.length})`}
               </button>
             ))}
+          </div>
+
+          <div className="mx-4 mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-700 print:hidden">
+            <span className="font-black text-slate-800">Factory Shift:</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={shift.startHour}
+                onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, startHour: Number(e.target.value) })}
+                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                aria-label="Shift Start"
+              >
+                {Array.from({ length: 13 }, (_, i) => i + 5).map((h) => (
+                  <option key={h} value={h}>Start {String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+              <select
+                value={shift.lunchHour === null ? "" : shift.lunchHour}
+                onChange={(e) =>
+                  onSaveSetup(machines, workers, moulds, {
+                    ...shift,
+                    lunchHour: e.target.value === "" ? null : Number(e.target.value),
+                  })
+                }
+                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                aria-label="Lunch Hour"
+              >
+                <option value="">No Lunch</option>
+                {Array.from({ length: 6 }, (_, i) => i + 12).map((h) => (
+                  <option key={h} value={h}>Lunch {String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+              <select
+                value={shift.endHour}
+                onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, endHour: Number(e.target.value) })}
+                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                aria-label="Shift End"
+              >
+                {Array.from({ length: 10 }, (_, i) => i + 14).map((h) => (
+                  <option key={h} value={h}>End {String(h).padStart(2, "0")}:00</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2 print:hidden">

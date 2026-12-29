@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Eye,
   MessageCircle,
+  Pencil,
   QrCode,
   Settings2,
   Sparkles,
@@ -20,7 +21,7 @@ import {
   X,
 } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import ActionMenu from "@/components/ActionMenu";
 import MachineQrSetupModal from "./MachineQrSetupModal";
 import QrScannerModal from "./QrScannerModal";
 import { compressDisplayPhoto, getTargetTone, playAlarmChime } from "./hourlyHelpers";
@@ -28,9 +29,12 @@ import type { ProductionOrder } from "@/app/cable-calculator/dataCableMath";
 import type {
   FactoryMachine,
   FactoryMould,
+  FactoryShift,
   FactoryWorker,
   HourlyProductionLog,
 } from "@/app/api/supervisor-hourly/route";
+
+const DEFAULT_SHIFT: FactoryShift = { startHour: 9, lunchHour: 13, endHour: 18 };
 
 interface Props {
   orders: ProductionOrder[];
@@ -41,6 +45,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const [machines, setMachines] = useState<FactoryMachine[]>([]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
   const [moulds, setMoulds] = useState<FactoryMould[]>([]);
+  const [shift, setShift] = useState<FactoryShift>(DEFAULT_SHIFT);
   const [logs, setLogs] = useState<HourlyProductionLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,6 +60,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const [qtyPcs, setQtyPcs] = useState("");
   const [rejectPcs, setRejectPcs] = useState("0");
   const [hoursCount, setHoursCount] = useState(1);
+  const [isOt, setIsOt] = useState(false);
   const [hourSlot, setHourSlot] = useState(() => `${String(new Date().getHours()).padStart(2, "0")}:00`);
   const [proofImage, setProofImage] = useState("");
   const [ocrStatus, setOcrStatus] = useState("");
@@ -72,7 +78,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const setupOpen = setupPref === "1";
   const [scannerOpen, setScannerOpen] = useState(false);
   const [previewImg, setPreviewImg] = useState("");
-  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [showReport, setShowReport] = useState(false);
   const [expandedWorkers, setExpandedWorkers] = useState<Record<string, boolean>>({});
   const [formPref, setFormPref] = useLocalPref("kh_sup_show_form", "1");
@@ -92,6 +98,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             machines?: FactoryMachine[];
             workers?: FactoryWorker[];
             moulds?: FactoryMould[];
+            shift?: FactoryShift;
             logs?: HourlyProductionLog[];
           } | null
         ) => {
@@ -102,6 +109,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           setMachines(mList);
           setWorkers(wList);
           setMoulds(dList);
+          if (data.shift) setShift(data.shift);
           setLogs(Array.isArray(data.logs) ? data.logs : []);
           if (mList[0]) {
             setMachineId(mList[0].id);
@@ -280,6 +288,25 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     }
   };
 
+  const startEditLog = (l: HourlyProductionLog) => {
+    setEditingLogId(l.id);
+    setMachineId(l.machineId);
+    setWorkerId(l.workerId);
+    setMouldId(l.mouldId || "");
+    setOrderId(l.orderId || "");
+    setHourSlot(l.hourSlot);
+    setHoursCount(1);
+    setPrevCounter(typeof l.prevCounter === "number" ? String(l.prevCounter) : "");
+    setCurrCounter(typeof l.currCounter === "number" ? String(l.currCounter) : "");
+    setQtyPcs(String(l.qtyPcs));
+    setRejectPcs(String(l.rejectPcs || 0));
+    setIsOt(Boolean(l.isOt));
+    setProofImage(l.proofImage || "");
+    setOcrStatus("");
+    setFormPref("1");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   // [TL-SUP-F-CM-06: Save Hourly Entry & Setup]
   const handleSaveLog = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,6 +322,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingLogId || undefined,
           machineId,
           workerId,
           mouldId: activeMould?.id,
@@ -308,6 +336,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           targetPcs: effectiveTarget * hoursCount,
           qtyPcs: qty,
           rejectPcs: Math.max(0, Number(rejectPcs) || 0),
+          isOt,
           proofImage: proofImage || undefined,
         }),
       });
@@ -325,46 +354,48 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         setQtyPcs("");
         setRejectPcs("0");
         setHoursCount(1);
+        setIsOt(false);
         setHourSlot(`${String(new Date().getHours()).padStart(2, "0")}:00`);
         setProofImage("");
         setOcrStatus("");
         setAlarmDue(false);
-        setToastMsg("Hourly entry saved!");
+        setToastMsg(editingLogId ? "Entry updated!" : "Hourly entry saved!");
+        setEditingLogId(null);
       }
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveSetup = async (nextM: FactoryMachine[], nextW: FactoryWorker[], nextD: FactoryMould[]) => {
+  const handleSaveSetup = async (nextM: FactoryMachine[], nextW: FactoryWorker[], nextD: FactoryMould[], nextShift?: FactoryShift) => {
     const res = await fetch("/api/supervisor-hourly", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ machines: nextM, workers: nextW, moulds: nextD }),
+      body: JSON.stringify({ machines: nextM, workers: nextW, moulds: nextD, shift: nextShift || shift }),
     });
     if (res.ok) {
       setMachines(nextM);
       setWorkers(nextW);
       setMoulds(nextD);
+      if (nextShift) setShift(nextShift);
       if (!machineId && nextM[0]) setMachineId(nextM[0].id);
       if (!workerId && nextW[0]) setWorkerId(nextW[0].id);
     }
   };
 
-  const handleDeleteLog = async () => {
-    if (!deleteId) return;
-    const res = await fetch(`/api/supervisor-hourly?logId=${encodeURIComponent(deleteId)}`, {
+  const handleDeleteLog = async (id: string) => {
+    const res = await fetch(`/api/supervisor-hourly?logId=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
       const data = (await res.json()) as { logs?: HourlyProductionLog[] };
       if (Array.isArray(data.logs)) setLogs(data.logs);
     }
-    setDeleteId(null);
   };
 
   const dayLogs = useMemo(() => logs.filter((l) => l.date === filterDate), [logs, filterDate]);
   const totalDayPcs = dayLogs.reduce((s, l) => s + l.qtyPcs, 0);
+  const totalDayOtPcs = dayLogs.reduce((s, l) => s + (l.isOt ? l.qtyPcs : 0), 0);
   const totalDayReject = dayLogs.reduce((s, l) => s + l.rejectPcs, 0);
   const workerTotals = useMemo(() => {
     const map = new Map<string, { workerId: string; name: string; pcs: number; target: number; rej: number; logs: HourlyProductionLog[] }>();
@@ -394,7 +425,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const shareDailyReport = () => {
     const lines = [
       `*DAILY PRODUCTION REPORT (${filterDate})*`,
-      `• Total Ready: *${totalDayPcs.toLocaleString("en-IN")} pcs* | Reject: ${totalDayReject}`,
+      `• Shift: ${String(shift.startHour).padStart(2, "0")}:00–${String(shift.endHour).padStart(2, "0")}:00`,
+      `• Total Ready: *${totalDayPcs.toLocaleString("en-IN")} pcs*${totalDayOtPcs > 0 ? ` (OT: ${totalDayOtPcs})` : ""} | Reject: ${totalDayReject}`,
       "",
       "*Worker Summary:*",
       ...workerTotals.map((w) => {
@@ -654,14 +686,22 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
 
           <select
             value={hourSlot}
-            onChange={(e) => setHourSlot(e.target.value)}
+            onChange={(e) => {
+              const nextSlot = e.target.value;
+              setHourSlot(nextSlot);
+              setIsOt(Number(nextSlot.slice(0, 2)) >= shift.endHour);
+            }}
             className="px-2 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
             title="Hour Slot"
           >
-            {Array.from({ length: 18 }, (_, i) => {
-              const h = `${String(i + 6).padStart(2, "0")}:00`;
-              return <option key={h} value={h}>{h}</option>;
-            })}
+            {Array.from(
+              { length: Math.max(1, Math.max(shift.endHour, new Date().getHours()) - shift.startHour + 1) },
+              (_, i) => {
+                const hr = shift.startHour + i;
+                const h = `${String(hr).padStart(2, "0")}:00`;
+                return <option key={h} value={h}>{h}{hr === shift.lunchHour ? " (Lunch)" : ""}</option>;
+              }
+            )}
           </select>
 
           <select
@@ -674,6 +714,17 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
               <option key={n} value={n}>{n}h ({effectiveTarget * n})</option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => setIsOt((v) => !v)}
+            className={`px-2.5 py-2 rounded-xl border text-xs font-black transition ${
+              isOt ? "bg-amber-500 text-white border-amber-500" : "bg-white text-slate-600 border-slate-200"
+            }`}
+            title="Mark as Overtime (OT)"
+          >
+            OT
+          </button>
 
           <select
             value={orderId}
@@ -693,8 +744,22 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             disabled={saving}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black"
           >
-            {saving ? "Saving..." : "Save Entry"}
+            {saving ? "Saving..." : editingLogId ? "Update Entry" : "Save Entry"}
           </button>
+          {editingLogId && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingLogId(null);
+                setQtyPcs("");
+                setCurrCounter("");
+                setProofImage("");
+              }}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700"
+            >
+              Cancel
+            </button>
+          )}
         </div>
 
         {(ocrStatus || proofImage) && (
@@ -712,6 +777,11 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
             Today: {totalDayPcs.toLocaleString("en-IN")} pcs
           </span>
+          {totalDayOtPcs > 0 && (
+            <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+              OT: {totalDayOtPcs.toLocaleString("en-IN")}
+            </span>
+          )}
           <span className="px-2.5 py-1 rounded-xl bg-red-50 text-red-700 border border-red-200">
             Reject: {totalDayReject}
           </span>
@@ -842,8 +912,16 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                       const prevLog = wg.logs[idx + 1];
                       const currHr = Number(l.hourSlot.slice(0, 2));
                       const prevHr = prevLog ? Number(prevLog.hourSlot.slice(0, 2)) : null;
-                      const gapHrs = prevHr !== null && currHr - prevHr > 1 ? currHr - prevHr - 1 : 0;
-                      const gapStart = prevHr !== null ? `${String(prevHr + 1).padStart(2, "0")}:00` : "";
+                      const includesLunch =
+                        prevHr !== null &&
+                        shift.lunchHour !== null &&
+                        shift.lunchHour > prevHr &&
+                        shift.lunchHour < currHr;
+                      const rawGap = prevHr !== null && currHr - prevHr > 1 ? currHr - prevHr - 1 : 0;
+                      const gapHrs = includesLunch ? Math.max(0, rawGap - 1) : rawGap;
+                      const firstMissedHr =
+                        prevHr !== null && prevHr + 1 === shift.lunchHour ? prevHr + 2 : (prevHr ?? 0) + 1;
+                      const gapStart = `${String(firstMissedHr).padStart(2, "0")}:00`;
                       const gapEnd = `${String(currHr - 1).padStart(2, "0")}:00`;
                       return (
                         <div key={l.id}>
@@ -851,6 +929,11 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                             <div className="min-w-0">
                               <div className="font-bold text-slate-800 truncate">
                                 {l.hourSlot} • {l.machineName}{l.mouldName ? ` (${l.mouldName})` : ""}
+                                {l.isOt && (
+                                  <span className="ml-1.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-black">
+                                    OT
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[10px] text-slate-500 truncate">
                                 {typeof l.currCounter === "number" ? `Counter ${l.prevCounter ?? 0}→${l.currCounter} • ` : ""}
@@ -871,14 +954,23 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                                   <Eye className="w-3.5 h-3.5" />
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => setDeleteId(l.id)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                                title="Delete"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                              <ActionMenu
+                                ariaLabel={`${l.hourSlot} log actions`}
+                                items={[
+                                  {
+                                    label: "Edit",
+                                    icon: <Pencil className="w-3.5 h-3.5" />,
+                                    onClick: () => startEditLog(l),
+                                  },
+                                  {
+                                    label: "Delete",
+                                    icon: <Trash2 className="w-3.5 h-3.5" />,
+                                    danger: true,
+                                    confirmText: `Delete ${l.hourSlot} (${l.qtyPcs} pcs) entry?`,
+                                    onClick: () => handleDeleteLog(l.id),
+                                  },
+                                ]}
+                              />
                             </div>
                           </div>
                           {gapHrs > 0 && prevLog && (
@@ -920,6 +1012,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         machines={machines}
         workers={workers}
         moulds={moulds}
+        shift={shift}
         onSaveSetup={handleSaveSetup}
         onClose={() => setSetupPref("0")}
       />
@@ -946,15 +1039,6 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           </div>
         </ModalPortal>
       )}
-
-      <ConfirmDialog
-        open={Boolean(deleteId)}
-        title="Delete Hourly Log?"
-        message="Remove this hourly production entry?"
-        confirmLabel="Delete"
-        onConfirm={handleDeleteLog}
-        onCancel={() => setDeleteId(null)}
-      />
     </div>
   );
 }
