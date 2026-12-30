@@ -115,7 +115,13 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             setMachineId(mList[0].id);
             if (mList[0].activeWorkerId) setWorkerId(mList[0].activeWorkerId);
             if (mList[0].activeMouldId) setMouldId(mList[0].activeMouldId);
-            if (typeof mList[0].lastCounter === "number") setPrevCounter(String(mList[0].lastCounter));
+            const today = new Date().toISOString().slice(0, 10);
+            const hasTodayLog = (Array.isArray(data.logs) ? data.logs : []).some(
+              (l) => l.date === today && l.machineId === mList[0].id
+            );
+            if (hasTodayLog && typeof mList[0].lastCounter === "number") {
+              setPrevCounter(String(mList[0].lastCounter));
+            }
           }
           if (wList[0]) setWorkerId((prev) => prev || wList[0].id);
         }
@@ -162,14 +168,15 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const effectiveShotsTarget = activeMachine?.targetPerHour || 180;
   const effectiveTarget = effectiveShotsTarget * effectiveCavity;
 
-  const selectMachine = (m: FactoryMachine) => {
+  const selectMachine = useCallback((m: FactoryMachine) => {
     setMachineId(m.id);
     if (m.activeWorkerId) setWorkerId(m.activeWorkerId);
     const isMold = /mold|mould|dai|die/i.test(`${m.name} ${m.stage}`);
     setMouldId(isMold ? m.activeMouldId || "" : "");
-    setPrevCounter(typeof m.lastCounter === "number" ? String(m.lastCounter) : "");
+    const hasTodayLog = logs.some((l) => l.date === filterDate && l.machineId === m.id);
+    setPrevCounter(hasTodayLog && typeof m.lastCounter === "number" ? String(m.lastCounter) : "");
     setCurrCounter("");
-  };
+  }, [logs, filterDate]);
 
   const startNextEntry = (opts: { machineId?: string; workerId: string; mouldId?: string; orderId?: string; currCounter?: number; lastHour?: string; forceHourSlot?: string }) => {
     const m = machines.find((x) => x.id === opts.machineId) || activeMachine;
@@ -244,7 +251,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
       }
       return false;
     },
-    [machines, workers, moulds]
+    [machines, workers, moulds, selectMachine]
   );
 
   // [TL-SUP-F-CM-05: Molding Display Photo AI Auto-Read]
@@ -275,8 +282,16 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         counter?: number | null;
         latestSlot?: string | null;
         latestSlotQty?: number | null;
+        screenDate?: string | null;
         confidence?: string;
       };
+      if (data.screenDate && data.screenDate !== filterDate) {
+        setCurrCounter("");
+        setQtyPcs("");
+        setProofImage("");
+        setOcrStatus(`⚠️ Old photo (${data.screenDate})! Please take today's (${filterDate}) display photo.`);
+        return;
+      }
       if (typeof data.counter === "number") {
         handleCounterChange(String(data.counter));
         const cav = effectiveCavity;
@@ -757,8 +772,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
 
           <button
             type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black"
+            disabled={saving || !machineId || !workerId || !(Number(qtyPcs) > 0)}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black transition"
           >
             {saving ? "Saving..." : editingLogId ? "Update Entry" : "Save Entry"}
           </button>

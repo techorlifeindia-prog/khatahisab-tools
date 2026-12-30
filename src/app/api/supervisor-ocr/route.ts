@@ -28,8 +28,9 @@ export async function POST(request: Request) {
     '  1. "counter": the integer value next to "Total" (e.g. 211)',
     '  2. "latestSlot": the last non-zero hour range (e.g. "16-17") or null',
     '  3. "latestSlotQty": the integer count in that last non-zero hour slot (e.g. 113) or null',
-    "- If it is a single digital counter, set \"counter\" to that integer and latestSlot/latestSlotQty to null.",
-    'Reply strictly in JSON: {"counter": 211, "latestSlot": "16-17", "latestSlotQty": 113, "confidence": "high"}',
+    '  4. "screenDate": the YYYY-MM-DD date shown next to "Inquiry da" or top-right clock (e.g. "2026-12-29") or null',
+    "- If it is a single digital counter, set \"counter\" to that integer and other fields to null.",
+    'Reply strictly in JSON: {"counter": 211, "latestSlot": "16-17", "latestSlotQty": 113, "screenDate": "2026-12-29", "confidence": "high"}',
   ].join("\n");
 
   for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
           counter?: unknown;
           latestSlot?: unknown;
           latestSlotQty?: unknown;
+          screenDate?: unknown;
           confidence?: string;
         };
         const counter =
@@ -57,10 +59,15 @@ export async function POST(request: Request) {
           typeof parsed.latestSlotQty === "number" && Number.isFinite(parsed.latestSlotQty)
             ? Math.round(parsed.latestSlotQty)
             : null;
+        const screenDate =
+          typeof parsed.screenDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.screenDate)
+            ? parsed.screenDate
+            : null;
         return NextResponse.json({
           counter,
           latestSlot,
           latestSlotQty,
+          screenDate,
           confidence: parsed.confidence || "medium",
         });
       }
