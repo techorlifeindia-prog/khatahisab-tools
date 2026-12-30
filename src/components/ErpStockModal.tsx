@@ -103,7 +103,11 @@ export default function ErpStockModal({ open, onClose }: Props) {
     }
   };
 
-  const lowCount = items.filter((i) => i.minLevel > 0 && i.currentStock <= i.minLevel).length;
+  const isItemLow = (i: ErpInventoryItem) => {
+    const threshold = i.reorderLevel > 0 ? i.reorderLevel : i.minLevel;
+    return threshold > 0 && i.currentStock <= threshold;
+  };
+  const lowCount = items.filter(isItemLow).length;
 
   return (
     <ModalPortal>
@@ -200,7 +204,7 @@ export default function ErpStockModal({ open, onClose }: Props) {
               </p>
             ) : (
               items.map((item) => {
-                const isLow = item.minLevel > 0 && item.currentStock <= item.minLevel;
+                const isLow = isItemLow(item);
                 return (
                   <div
                     key={item.id}
@@ -213,13 +217,14 @@ export default function ErpStockModal({ open, onClose }: Props) {
                         <span className="text-xs font-black text-slate-900 truncate">{item.name}</span>
                         {isLow && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-extrabold shrink-0">
-                            <AlertTriangle className="w-2.5 h-2.5" /> Low
+                            <AlertTriangle className="w-2.5 h-2.5" /> Reorder
                           </span>
                         )}
                       </div>
                       <div className="text-[11px] font-semibold text-slate-500">
                         {item.sku ? `SKU: ${item.sku}` : "Live ERP Item"}
                         {item.minLevel > 0 && ` • Min: ${item.minLevel}`}
+                        {item.reorderLevel > 0 && ` • Reorder: ${item.reorderLevel}`}
                       </div>
                     </div>
                     <div
