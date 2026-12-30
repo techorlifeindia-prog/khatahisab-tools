@@ -30,6 +30,7 @@ import ProUpgradeModal from "@/components/ProUpgradeModal";
 import DataCableAssemblyView from "./DataCableAssemblyView";
 import ProductionOrdersView from "./ProductionOrdersView";
 import SupervisorStaffModal from "./SupervisorStaffModal";
+import HourlyProductionTab from "@/app/supervisor/HourlyProductionTab";
 import {
   CABLE_PRESETS,
   CONDUCTOR_PRESETS,
@@ -324,11 +325,17 @@ function CableCalculatorInner() {
 
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const initialTab: "raw" | "ready" | "orders" =
-    tabParam === "ready" ? "ready" : tabParam === "orders" ? "orders" : "raw";
-  const [workspaceTab, setWorkspaceTab] = useState<"raw" | "ready" | "orders">(initialTab);
+  const initialTab: "raw" | "ready" | "orders" | "machines" =
+    tabParam === "ready"
+      ? "ready"
+      : tabParam === "orders"
+        ? "orders"
+        : tabParam === "machines"
+          ? "machines"
+          : "raw";
+  const [workspaceTab, setWorkspaceTab] = useState<"raw" | "ready" | "orders" | "machines">(initialTab);
 
-  const switchWorkspaceTab = (nextTab: "raw" | "ready" | "orders") => {
+  const switchWorkspaceTab = (nextTab: "raw" | "ready" | "orders" | "machines") => {
     setWorkspaceTab(nextTab);
     if (typeof window !== "undefined") {
       const nextUrl =
@@ -336,7 +343,9 @@ function CableCalculatorInner() {
           ? "/cable-calculator?tab=ready"
           : nextTab === "orders"
             ? "/cable-calculator?tab=orders"
-            : "/cable-calculator";
+            : nextTab === "machines"
+              ? "/cable-calculator?tab=machines"
+              : "/cable-calculator";
       window.history.replaceState(null, "", nextUrl);
     }
   };
@@ -519,34 +528,34 @@ function CableCalculatorInner() {
             </div>
           </div>
 
-          {/* [TL-CABLE-F-PG-02B: 3-Mode Switcher — Raw Wire vs Ready Data Cable vs Orders] */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+          {/* [TL-CABLE-F-PG-02B: 4-Mode Switcher — Raw Wire vs Ready Data Cable vs Orders vs Live Machines] */}
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
             <button
               type="button"
               onClick={() => switchWorkspaceTab("raw")}
-              className={`py-2 px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all truncate ${
+              className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all truncate ${
                 workspaceTab === "raw"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              1. Raw Cable
+              1. Raw<span className="hidden sm:inline"> Cable</span>
             </button>
             <button
               type="button"
               onClick={() => switchWorkspaceTab("ready")}
-              className={`py-2 px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all truncate ${
+              className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all truncate ${
                 workspaceTab === "ready"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              2. Data Cable
+              2. Data<span className="hidden sm:inline"> Cable</span>
             </button>
             <button
               type="button"
               onClick={() => switchWorkspaceTab("orders")}
-              className={`py-2 px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all flex items-center justify-center gap-1 truncate ${
+              className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all flex items-center justify-center gap-1 truncate ${
                 workspaceTab === "orders"
                   ? "bg-blue-600 text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -565,9 +574,32 @@ function CableCalculatorInner() {
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => switchWorkspaceTab("machines")}
+              className={`py-2 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-sm font-black transition-all truncate ${
+                workspaceTab === "machines"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              4. Live<span className="hidden sm:inline"> Machines</span>
+            </button>
           </div>
 
-          {workspaceTab === "orders" ? (
+          {workspaceTab === "machines" ? (
+            <HourlyProductionTab
+              orders={productionOrders}
+              onOrdersSynced={(nextOrders) => {
+                nextOrders.forEach((next) => {
+                  const prev = productionOrders.find((o) => o.id === next.id);
+                  if (prev && (prev.readyPcs !== next.readyPcs || prev.status !== next.status)) {
+                    saveProductionOrder(next);
+                  }
+                });
+              }}
+            />
+          ) : workspaceTab === "orders" ? (
             <ProductionOrdersView
               orders={productionOrders}
               onSaveOrder={saveProductionOrder}

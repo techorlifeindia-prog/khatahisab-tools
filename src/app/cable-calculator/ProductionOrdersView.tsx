@@ -19,7 +19,6 @@ import { ProductionOrder, ProductionOrderStatus } from "./dataCableMath";
 import { splitSpecAndOd, toTitleCase } from "./dataCableStores";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ModalPortal from "@/components/ModalPortal";
-import HourlyProductionTab from "@/app/supervisor/HourlyProductionTab";
 
 const STATUS_TABS: { key: "active" | ProductionOrderStatus | "all"; label: string }[] = [
   { key: "active", label: "Pending" },
@@ -43,7 +42,6 @@ export default function ProductionOrdersView({
   onOpenStaffModal?: () => void;
 }) {
   const [savedSubtab, setSavedSubtab] = useLocalPref("kh_orders_subtab", "active");
-  const showHourly = savedSubtab === "hourly";
   const filter: "active" | ProductionOrderStatus | "all" =
     savedSubtab === "completed" || savedSubtab === "all" ? savedSubtab : "active";
   const [zoomOrder, setZoomOrder] = useState<ProductionOrder | null>(null);
@@ -108,31 +106,29 @@ export default function ProductionOrdersView({
 
   return (
     <div className="space-y-2.5">
-      {/* Top Supervisor Summary (hidden when Live Machines view is active) */}
-      {!showHourly && (
-        <div className="grid grid-cols-3 gap-2">
-          <div className="p-2.5 rounded-2xl border border-amber-200 bg-amber-50/60">
-            <div className="text-[10px] font-extrabold text-amber-800 uppercase">Active Orders</div>
-            <div className="text-lg sm:text-xl font-black text-amber-700">{pendingCount}</div>
-          </div>
-          <div className="p-2.5 rounded-2xl border border-blue-200 bg-blue-50/60">
-            <div className="text-[10px] font-extrabold text-blue-800 uppercase">Balance Pcs</div>
-            <div className="text-lg sm:text-xl font-black text-blue-700">
-              {pendingPcs.toLocaleString("en-IN")}
-            </div>
-          </div>
-          <div className="p-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60">
-            <div className="text-[10px] font-extrabold text-emerald-800 uppercase">Completed</div>
-            <div className="text-lg sm:text-xl font-black text-emerald-700">{completedCount}</div>
+      {/* Top Supervisor Summary */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="p-2.5 rounded-2xl border border-amber-200 bg-amber-50/60">
+          <div className="text-[10px] font-extrabold text-amber-800 uppercase">Active Orders</div>
+          <div className="text-lg sm:text-xl font-black text-amber-700">{pendingCount}</div>
+        </div>
+        <div className="p-2.5 rounded-2xl border border-blue-200 bg-blue-50/60">
+          <div className="text-[10px] font-extrabold text-blue-800 uppercase">Balance Pcs</div>
+          <div className="text-lg sm:text-xl font-black text-blue-700">
+            {pendingPcs.toLocaleString("en-IN")}
           </div>
         </div>
-      )}
+        <div className="p-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/60">
+          <div className="text-[10px] font-extrabold text-emerald-800 uppercase">Completed</div>
+          <div className="text-lg sm:text-xl font-black text-emerald-700">{completedCount}</div>
+        </div>
+      </div>
 
       {/* Filter Pills + Staff Button (Single Compact Row) */}
       <div className="flex items-center justify-between gap-1.5 overflow-x-auto pb-0.5">
         <div className="flex items-center gap-1 shrink-0">
           {STATUS_TABS.map((t) => {
-            const active = !showHourly && filter === t.key;
+            const active = filter === t.key;
             return (
               <button
                 key={t.key}
@@ -148,20 +144,6 @@ export default function ProductionOrdersView({
               </button>
             );
           })}
-          {!supervisorMode && (
-            <button
-              type="button"
-              onClick={() => setSavedSubtab(showHourly ? filter : "hourly")}
-              className={`px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold border whitespace-nowrap inline-flex items-center gap-1 transition-colors ${
-                showHourly
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100"
-              }`}
-            >
-              <Clock className="w-3 h-3" />
-              <span>Live Machines</span>
-            </button>
-          )}
         </div>
         {!supervisorMode && onOpenStaffModal && (
           <button
@@ -180,20 +162,8 @@ export default function ProductionOrdersView({
         )}
       </div>
 
-      {/* Orders List or Live Machines */}
-      {showHourly && !supervisorMode ? (
-        <HourlyProductionTab
-          orders={orders}
-          onOrdersSynced={(nextOrders) => {
-            nextOrders.forEach((next) => {
-              const prev = orders.find((o) => o.id === next.id);
-              if (prev && (prev.readyPcs !== next.readyPcs || prev.status !== next.status)) {
-                onSaveOrder(next);
-              }
-            });
-          }}
-        />
-      ) : filtered.length === 0 ? (
+      {/* Orders List */}
+      {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 py-10 px-4 text-center space-y-1.5">
           <ClipboardList className="w-7 h-7 text-slate-400 mx-auto" />
           <div className="text-sm font-extrabold text-slate-700">

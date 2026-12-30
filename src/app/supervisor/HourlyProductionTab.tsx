@@ -68,14 +68,25 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   const [orderId, setOrderId] = useState("");
   const [prevCounter, setPrevCounter] = useState("");
   const [currCounter, setCurrCounter] = useState("");
-  const [qtyPcs, setQtyPcs] = useState("");
+  const [qtyInput, setQtyInput] = useState("");
+  const [qtyUnit, setQtyUnit] = useState<"shots" | "pcs">("shots");
   const [rejectPcs, setRejectPcs] = useState("0");
   const [hoursCount, setHoursCount] = useState(1);
   const [isOt, setIsOt] = useState(false);
-  const [hourSlot, setHourSlot] = useState(() => `${String(new Date().getHours()).padStart(2, "0")}:00`);
+  const [hourSlot, setHourSlot] = useState(() => `${String(Math.max(DEFAULT_SHIFT.startHour, new Date().getHours())).padStart(2, "0")}:00`);
   const [proofImage, setProofImage] = useState("");
   const [ocrStatus, setOcrStatus] = useState("");
   const [toastMsg, setToastMsg] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!toastMsg) return;
+    const t = setTimeout(() => setToastMsg(""), 3000);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
 
   // Alarm & Wake Lock state (zero-flicker persisted prefs)
   const [alarmPref, setAlarmPref] = useLocalPref("kh_sup_alarm_on", "0");
@@ -177,7 +188,13 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   );
   const effectiveCavity = activeMould?.cavity || activeMachine?.cavity || 1;
   const effectiveShotsTarget = activeMachine?.targetPerHour || 180;
+  const effectiveHourSlot =
+    !editingLogId && Number(hourSlot.slice(0, 2)) < shift.startHour
+      ? `${String(shift.startHour).padStart(2, "0")}:00`
+      : hourSlot;
   const effectiveTarget = effectiveShotsTarget * effectiveCavity;
+  const isShotsMode = effectiveCavity > 1 && qtyUnit === "shots";
+  const resolvedQtyPcs = Math.max(0, (Number(qtyInput) || 0) * (isShotsMode ? effectiveCavity : 1));
 
   const selectMachine = useCallback((m: FactoryMachine) => {
     setMachineId(m.id);
@@ -212,14 +229,16 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
       setHourSlot(`${String(nextHr).padStart(2, "0")}:00`);
       setIsOt(nextHr > shift.endHour);
     } else {
+      const clampedHr = Math.max(shift.startHour, nowHr);
       setHoursCount(1);
-      setHourSlot(`${String(nowHr).padStart(2, "0")}:00`);
-      setIsOt(nowHr > shift.endHour);
+      setHourSlot(`${String(clampedHr).padStart(2, "0")}:00`);
+      setIsOt(clampedHr > shift.endHour);
     }
     setWorkerId(opts.workerId);
     if (opts.orderId !== undefined) setOrderId(opts.orderId);
     setCurrCounter("");
-    setQtyPcs("");
+    setQtyInput("");
+    setQtyUnit("shots");
     setRejectPcs("0");
     setProofImage("");
     setOcrStatus("");
@@ -272,7 +291,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     const p = Number(nextPrev);
     const cav = cavOverride || effectiveCavity;
     if (Number.isFinite(c) && Number.isFinite(p) && c > p) {
-      setQtyPcs(String((c - p) * cav));
+      const shots = c - p;
+      setQtyInput(cav > 1 && qtyUnit === "shots" ? String(shots) : String(shots * cav));
     }
   };
 
@@ -298,7 +318,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
       };
       if (data.screenDate && data.screenDate !== filterDate) {
         setCurrCounter("");
-        setQtyPcs("");
+        setQtyInput("");
         setProofImage("");
         setOcrStatus(`⚠️ Old photo (${data.screenDate})! Please take today's (${filterDate}) display photo.`);
         return;
@@ -307,7 +327,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         handleCounterChange(String(data.counter));
         const cav = effectiveCavity;
         if (!prevCounter && typeof data.latestSlotQty === "number" && data.latestSlotQty > 0) {
-          setQtyPcs(String(data.latestSlotQty * cav));
+          setQtyInput(cav > 1 && qtyUnit === "shots" ? String(data.latestSlotQty) : String(data.latestSlotQty * cav));
         }
         const slotNote =
           data.latestSlot && typeof data.latestSlotQty === "number"
@@ -332,7 +352,14 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     setHoursCount(1);
     setPrevCounter(typeof l.prevCounter === "number" ? String(l.prevCounter) : "");
     setCurrCounter(typeof l.currCounter === "number" ? String(l.currCounter) : "");
-    setQtyPcs(String(l.qtyPcs));
+    const logCav = l.cavity || 1;
+    if (logCav > 1 && l.qtyPcs % logCav === 0) {
+      setQtyUnit("shots");
+      setQtyInput(String(l.qtyPcs / logCav));
+    } else {
+      setQtyUnit("pcs");
+      setQtyInput(String(l.qtyPcs));
+    }
     setRejectPcs(String(l.rejectPcs || 0));
     setIsOt(Boolean(l.isOt));
     setProofImage(l.proofImage || "");
@@ -344,7 +371,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   // [TL-SUP-F-CM-06: Save Hourly Entry & Setup]
   const handleSaveLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    const qty = Number(qtyPcs);
+    const qty = resolvedQtyPcs;
     if (!machineId || !workerId || !Number.isFinite(qty) || qty <= 0) {
       setToastMsg("Select Machine, Worker & valid Qty (>0)");
       return;
@@ -365,7 +392,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           orderLabel: linkedOrder ? `${linkedOrder.customerName} • ${linkedOrder.cableTitle}` : undefined,
           prevCounter: prevCounter ? Number(prevCounter) : undefined,
           currCounter: currCounter ? Number(currCounter) : undefined,
-          hourSlot,
+          hourSlot: effectiveHourSlot,
           cavity: effectiveCavity,
           targetPcs: effectiveTarget * hoursCount,
           qtyPcs: qty,
@@ -385,11 +412,12 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         if (Array.isArray(data.orders)) onOrdersSynced(data.orders);
         if (currCounter) setPrevCounter(currCounter);
         setCurrCounter("");
-        setQtyPcs("");
+        setQtyInput("");
+        setQtyUnit("shots");
         setRejectPcs("0");
         setHoursCount(1);
         setIsOt(false);
-        setHourSlot(`${String(new Date().getHours()).padStart(2, "0")}:00`);
+        setHourSlot(`${String(Math.max(shift.startHour, new Date().getHours())).padStart(2, "0")}:00`);
         setProofImage("");
         setOcrStatus("");
         setAlarmDue(false);
@@ -462,7 +490,9 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     return Array.from(map.values()).sort((a, b) => a.hour.localeCompare(b.hour));
   }, [dayLogs]);
   const activeOrders = useMemo(() => orders.filter((o) => o.status !== "completed"), [orders]);
-  const currentHourSlot = `${String(new Date().getHours()).padStart(2, "0")}:00`;
+  const nowDate = new Date(nowMs);
+  const nowTotalMins = nowDate.getHours() * 60 + nowDate.getMinutes();
+  const isTodaySelected = filterDate === nowDate.toISOString().slice(0, 10);
 
   const shareDailyReport = () => {
     const lines = [
@@ -689,17 +719,52 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           </div>
         </div>
 
-        {/* Row 2: Ready Pcs + Reject + Hour Slot */}
+        {/* Row 2: Shots / Ready Pcs + Reject + Hour Slot */}
         <div className="grid grid-cols-3 gap-2">
-          <BorderField label={`Ready Pcs (${effectiveCavity}x) *`}>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={qtyPcs}
-              onChange={(e) => setQtyPcs(e.target.value.replace(/\D/g, ""))}
-              placeholder="e.g. 150"
-              className="w-full px-2.5 py-2 rounded-xl border border-blue-300 bg-blue-50/30 text-xs font-normal text-slate-900 outline-none focus:border-blue-600"
-            />
+          <BorderField
+            label={
+              effectiveCavity > 1
+                ? isShotsMode
+                  ? resolvedQtyPcs > 0
+                    ? `Shots = ${resolvedQtyPcs} pcs`
+                    : `Shots (×${effectiveCavity}) *`
+                  : `Ready Pcs (${effectiveCavity}x) *`
+                : "Ready Pcs *"
+            }
+          >
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={qtyInput}
+                onChange={(e) => setQtyInput(e.target.value.replace(/\D/g, ""))}
+                placeholder={isShotsMode ? "e.g. 150" : "e.g. 450"}
+                className={`w-full px-2.5 py-2 rounded-xl border border-blue-300 bg-blue-50/30 text-xs font-normal text-slate-900 outline-none focus:border-blue-600 ${
+                  effectiveCavity > 1 ? "pr-12" : ""
+                }`}
+              />
+              {effectiveCavity > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextUnit = isShotsMode ? "pcs" : "shots";
+                    const num = Number(qtyInput) || 0;
+                    if (num > 0) {
+                      setQtyInput(
+                        nextUnit === "pcs"
+                          ? String(num * effectiveCavity)
+                          : String(Math.round(num / effectiveCavity))
+                      );
+                    }
+                    setQtyUnit(nextUnit);
+                  }}
+                  title="Switch between Shots and Ready Pcs"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-blue-100 hover:bg-blue-200 text-[10px] font-semibold text-blue-800"
+                >
+                  {isShotsMode ? "Shots" : "Pcs"}
+                </button>
+              )}
+            </div>
           </BorderField>
           <BorderField label="Reject">
             <input
@@ -712,7 +777,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           </BorderField>
           <BorderField label="Slot">
             <select
-              value={hourSlot}
+              value={effectiveHourSlot}
               onChange={(e) => {
                 const nextSlot = e.target.value;
                 setHourSlot(nextSlot);
@@ -772,7 +837,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
 
           <button
             type="submit"
-            disabled={saving || !machineId || !workerId || !(Number(qtyPcs) > 0)}
+            disabled={saving || !machineId || !workerId || !(resolvedQtyPcs > 0)}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black transition"
           >
             {saving ? "Saving..." : editingLogId ? "Update Entry" : "Save Entry"}
@@ -782,7 +847,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
               type="button"
               onClick={() => {
                 setEditingLogId(null);
-                setQtyPcs("");
+                setQtyInput("");
+                setQtyUnit("shots");
                 setCurrCounter("");
                 setProofImage("");
               }}
@@ -912,25 +978,51 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                       </div>
                       {wg.rej > 0 && <div className="text-[10px] font-bold text-red-600">Rej: {wg.rej}</div>}
                     </div>
-                    {(latest.hourSlot !== currentHourSlot || alarmDue) && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startNextEntry({
-                            machineId: latest.machineId,
-                            workerId: latest.workerId,
-                            mouldId: latest.mouldId,
-                            orderId: latest.orderId || "",
-                            currCounter: latest.currCounter,
-                            lastHour: latest.hourSlot,
-                          });
-                        }}
-                        className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-extrabold"
-                      >
-                        + Next
-                      </button>
-                    )}
+                    {isTodaySelected && (() => {
+                      const lastHr = Number(latest.hourSlot.slice(0, 2));
+                      let nextHr = Number.isFinite(lastHr) ? lastHr + 1 : shift.startHour;
+                      if (shift.lunchHour !== null && nextHr === shift.lunchHour) nextHr += 1;
+                      const isOtNext = nextHr > shift.endHour;
+                      const nextSlotLabel = `${String(Math.min(23, nextHr)).padStart(2, "0")}:00`;
+                      const minsLeft = Math.max(0, nextHr * 60 - nowTotalMins);
+                      const isDue = !isOtNext && minsLeft === 0;
+                      const waitLabel = minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`;
+                      return (
+                        <button
+                          type="button"
+                          disabled={!isOtNext && !isDue}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startNextEntry({
+                              machineId: latest.machineId,
+                              workerId: latest.workerId,
+                              mouldId: latest.mouldId,
+                              orderId: latest.orderId || "",
+                              currCounter: latest.currCounter,
+                              lastHour: latest.hourSlot,
+                            });
+                          }}
+                          title={isOtNext ? "Add Overtime entry" : isDue ? `Entry due for ${nextSlotLabel}` : `Unlocks at ${nextSlotLabel}`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition ${
+                            isOtNext
+                              ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200"
+                              : isDue
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                          }`}
+                        >
+                          {isDue && (
+                            <span className="relative flex h-2 w-2">
+                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
+                            </span>
+                          )}
+                          <span>
+                            {isOtNext ? "+ OT" : isDue ? `+ ${nextSlotLabel}` : `⏳ ${nextSlotLabel} (${waitLabel})`}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
                 {pct !== null && (
