@@ -19,6 +19,7 @@ export interface FactoryWorker {
   id: string;
   name: string;
   primaryRole: string;
+  facePhoto?: string;
 }
 
 export interface FactoryMould {
@@ -69,6 +70,13 @@ export interface ProductionStage {
   defaultTargetPerHour?: number;
 }
 
+export interface WorkerAttendanceEntry {
+  workerId: string;
+  inTime: string;
+  outTime?: string;
+  assignedMachineId?: string;
+}
+
 export const DEFAULT_SHIFT: FactoryShift = { startHour: 9, lunchHour: 13, endHour: 18 };
 
 interface HourlyDoc {
@@ -78,6 +86,7 @@ interface HourlyDoc {
   moulds?: FactoryMould[];
   stages?: ProductionStage[];
   shift?: FactoryShift;
+  attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
   logs: HourlyProductionLog[];
   updatedAt: Date;
 }
@@ -114,6 +123,7 @@ export async function GET() {
     moulds: Array.isArray(doc?.moulds) ? doc.moulds : [],
     stages: Array.isArray(doc?.stages) ? doc.stages : [],
     shift: doc?.shift || DEFAULT_SHIFT,
+    attendanceByDate: doc?.attendanceByDate || {},
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
     ownerEmail: auth.ctx.ownerEmail,
   });
@@ -127,7 +137,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "MongoDB not configured" }, { status: 503 });
   }
 
-  const body = (await request.json()) as Partial<HourlyProductionLog>;
+  const body = (await request.json()) as Partial<HourlyProductionLog> & { splitSlots?: string[] };
   const isRework = Boolean(body.isRework);
   if ((!isRework && !body.machineId) || !body.workerId || typeof body.qtyPcs !== "number" || body.qtyPcs < 0) {
     return NextResponse.json({ error: "machineId, workerId, and valid qtyPcs required" }, { status: 400 });
@@ -210,12 +220,43 @@ export async function POST(request: Request) {
 
   const prevLog = typeof body.id === "string" ? logs.find((l) => l.id === body.id) : undefined;
   const isEdit = Boolean(prevLog);
+  const splitSlots = !isEdit && Array.isArray(body.splitSlots) && body.splitSlots.length > 1 ? body.splitSlots.slice(0, 16) : null;
+  const createdEntries: HourlyProductionLog[] = splitSlots
+    ? splitSlots
+        .map((slot, idx) => {
+          const n = splitSlots.length;
+          const baseQty = Math.floor(newLog.qtyPcs / n);
+          const slotQty = idx === n - 1 ? baseQty + (newLog.qtyPcs - baseQty * n) : baseQty;
+          const baseRej = Math.floor(newLog.rejectPcs / n);
+          const slotRej = idx === n - 1 ? baseRej + (newLog.rejectPcs - baseRej * n) : baseRej;
+          const slotTarget = newLog.targetPcs ? Math.round(newLog.targetPcs / n) : 0;
+          return {
+            ...newLog,
+            id: `${newLog.id}_${idx}`,
+            hourSlot: slot,
+            qtyPcs: slotQty,
+            rejectPcs: slotRej,
+            targetPcs: slotTarget,
+            prevCounter: idx === 0 ? newLog.prevCounter : undefined,
+            currCounter: idx === n - 1 ? newLog.currCounter : undefined,
+          };
+        })
+        .reverse()
+    : [newLog];
   const nextLogs = isEdit
     ? logs.map((l) => (l.id === body.id ? { ...l, ...newLog, createdAt: l.createdAt } : l))
-    : [newLog, ...logs].slice(0, 500);
+    : [...createdEntries, ...logs].slice(0, 500);
+  const existingAtt = doc?.attendanceByDate || {};
+  const dayAtt = existingAtt[today] || [];
+  const inTimeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const hasAtt = dayAtt.some((a) => a.workerId === body.workerId);
+  const nextDayAtt = hasAtt
+    ? dayAtt.map((a) => (a.workerId === body.workerId ? { ...a, assignedMachineId: a.assignedMachineId || newLog.machineId } : a))
+    : [...dayAtt, { workerId: body.workerId, inTime: inTimeStr, assignedMachineId: newLog.machineId }];
+  const nextAttendanceByDate = { ...existingAtt, [today]: nextDayAtt };
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
-    { $set: { machines: nextMachines, workers, moulds, logs: nextLogs, updatedAt: now } },
+    { $set: { machines: nextMachines, workers, moulds, logs: nextLogs, attendanceByDate: nextAttendanceByDate, updatedAt: now } },
     { upsert: true }
   );
 
@@ -266,10 +307,16 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ log: newLog, machines: nextMachines, logs: nextLogs, orders: updatedOrders });
+  return NextResponse.json({
+    log: newLog,
+    machines: nextMachines,
+    logs: nextLogs,
+    attendanceByDate: nextAttendanceByDate,
+    orders: updatedOrders,
+  });
 }
 
-// [TL-SUP-B-API-03: PATCH Machines or Workers Setup]
+// [TL-SUP-B-API-03: PATCH Machines, Workers, Stages, Shift or Attendance]
 export async function PATCH(request: Request) {
   const auth = await resolveSupervisorContext();
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -283,6 +330,8 @@ export async function PATCH(request: Request) {
     moulds?: FactoryMould[];
     stages?: ProductionStage[];
     shift?: FactoryShift;
+    attendanceDate?: string;
+    attendance?: WorkerAttendanceEntry[];
   };
   const client = await getMongoClient();
   const col = client.db().collection<HourlyDoc>(COLLECTION);
@@ -309,14 +358,18 @@ export async function PATCH(request: Request) {
       ? existing.stages
       : [];
   const shift = body.shift || existing?.shift || DEFAULT_SHIFT;
+  const attendanceByDate =
+    body.attendanceDate && Array.isArray(body.attendance)
+      ? { ...(existing?.attendanceByDate || {}), [body.attendanceDate]: body.attendance.slice(0, 60) }
+      : existing?.attendanceByDate || {};
 
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
-    { $set: { machines, workers, moulds, stages, shift, logs: existing?.logs || [], updatedAt: new Date() } },
+    { $set: { machines, workers, moulds, stages, shift, attendanceByDate, logs: existing?.logs || [], updatedAt: new Date() } },
     { upsert: true }
   );
 
-  return NextResponse.json({ machines, workers, moulds, stages, shift });
+  return NextResponse.json({ machines, workers, moulds, stages, shift, attendanceByDate });
 }
 
 // [TL-SUP-B-API-04: DELETE Hourly Log Entry]

@@ -6,6 +6,8 @@ import "./globals.css";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { Analytics } from "@vercel/analytics/react";
 import { MobileMenu } from "@/components/MobileMenu";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { MobileSearchToggle } from "@/components/MobileSearchToggle";
 import { UserMenu } from "@/components/UserMenu";
 import { Footer } from "@/components/Footer";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -99,24 +101,36 @@ export default function RootLayout({
 
           {/* Header (hidden on mobile for all sub-pages except homepage, visible on desktop) */}
           <RouteHideOnPaths exceptPaths={["/"]} mobileOnly>
-            <header className="sticky top-0 z-50 w-full border-b border-white/50 bg-white/70 backdrop-blur-xl shadow-sm">
-              <div className="w-full px-2 md:px-4 h-16 flex items-center justify-between gap-3 lg:gap-4">
+            <header className="sticky top-0 z-50 w-full border-b border-white/50 bg-white/75 backdrop-blur-xl shadow-xs">
+              <div className="w-full px-2.5 md:px-4 h-12 sm:h-14 flex items-center justify-between gap-2 lg:gap-4">
                 <Link href="/" className="flex items-center gap-2 cursor-pointer hover:opacity-90 transition-opacity shrink-0">
-                  <img src="/logo.svg" alt="KhataHisab Logo" className="w-9 h-9 xl:w-10 xl:h-10 object-contain drop-shadow-sm" />
-                  <div className="flex items-center gap-1.5 xl:gap-2">
-                    <span className="font-extrabold text-xl xl:text-2xl tracking-tight text-slate-900">Khata<span className="text-red-600">Hisab</span></span>
-                    <span className="bg-blue-600 text-white px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider shadow-sm mt-0.5">Tools</span>
+                  <img src="/logo.svg" alt="KhataHisab Logo" className="w-7 h-7 sm:w-9 sm:h-9 object-contain drop-shadow-sm" />
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-lg sm:text-2xl tracking-tight text-slate-900">Khata<span className="text-red-600">Hisab</span></span>
+                    <span className="bg-blue-600 text-white px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shadow-xs">Tools</span>
                   </div>
                 </Link>
 
                 <GlobalSearch className="flex-1 max-w-xs xl:max-w-md hidden md:block" />
 
                 <div className="flex items-center gap-2 lg:gap-3 xl:gap-4 shrink-0">
-                  <nav className="hidden md:flex items-center gap-4 lg:gap-5 xl:gap-8 shrink-0">
-                    <Link href="/" className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors whitespace-nowrap">All Tools</Link>
-                    <Link href="/?q=Developer" className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors whitespace-nowrap">Developer</Link>
-                    <Link href="/?q=Media" className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors whitespace-nowrap">Media</Link>
+                  <nav className="hidden md:flex items-center gap-1.5 shrink-0">
+                    {[
+                      { label: "Costing", href: "/cable-calculator" },
+                      { label: "Orders", href: "/orders" },
+                      { label: "Live", href: "/live" },
+                      { label: "Attendance", href: "/attendance" },
+                    ].map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="px-3 py-1.5 rounded-full bg-white/70 hover:bg-white border border-slate-200/80 text-xs font-extrabold text-slate-700 hover:text-blue-600 shadow-2xs transition-all whitespace-nowrap"
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
                   </nav>
+                  <MobileSearchToggle />
                   <UserMenu />
                   <MobileMenu />
                 </div>
@@ -209,13 +223,14 @@ export default function RootLayout({
             </aside>
             </RouteHideOnPaths>
 
-            <main className="flex-1 min-w-0 overflow-x-clip w-full max-w-full">
+            <main className="flex-1 min-w-0 overflow-x-clip w-full max-w-full pb-20 md:pb-2">
               {children}
             </main>
           </div>
 
           {/* Footer */}
           <Footer />
+          <MobileBottomNav />
           <FeedbackBox />
           <Analytics />
         </AuthProvider>

@@ -42,21 +42,19 @@ export function ImpersonationBanner() {
   };
 
   return (
-    <div className="sticky top-0 z-[70] w-full bg-amber-500 text-slate-950 px-3 py-1.5 shadow-sm flex items-center justify-between gap-2 text-xs font-extrabold">
+    <div className="sticky top-0 z-[70] w-full bg-slate-900/95 backdrop-blur-md text-white px-3 py-1 border-b border-white/10 flex items-center justify-between gap-2 text-[11px] font-bold">
       <div className="flex items-center gap-1.5 min-w-0">
-        <Eye className="w-3.5 h-3.5 shrink-0" />
-        <span className="truncate">
-          Client View Active: <span className="underline">{user.email}</span>
-        </span>
+        <Eye className="w-3 h-3 text-amber-400 shrink-0" />
+        <span className="truncate text-slate-200">{user.email}</span>
       </div>
       <button
         type="button"
         disabled={exiting}
         onClick={handleExit}
-        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black shrink-0 disabled:opacity-60"
+        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold shrink-0 disabled:opacity-60 transition"
       >
-        {exiting ? <Loader2 className="w-3 h-3 animate-spin" /> : <ArrowLeft className="w-3 h-3" />}
-        <span>{exiting ? "Returning..." : "Back to Admin"}</span>
+        {exiting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <ArrowLeft className="w-2.5 h-2.5" />}
+        <span>{exiting ? "..." : "Admin"}</span>
       </button>
     </div>
   );

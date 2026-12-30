@@ -1,21 +1,62 @@
 "use client";
 
-import { Image as ImageIcon, Code, Type, Clock, Search, Wand2, QrCode, Sparkles, Rocket, Cable, ClipboardList, ArrowRight } from "lucide-react";
+import { Image as ImageIcon, Clock, Search, Wand2, QrCode, Rocket, Cable, ClipboardList, Users, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
-import { GlobalSearch } from "@/components/GlobalSearch";
+import { Suspense, useEffect, useRef } from "react";
 
 // [TL-HOME-F-01: Main Tool Hub Homepage]
 function HomeContent() {
   const searchParams = useSearchParams();
   const searchQuery = searchParams.get("q") || "";
+  const sliderRef = useRef<HTMLDivElement | null>(null);
+  const pausedRef = useRef(false);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const el = sliderRef.current;
+      if (!el || pausedRef.current) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 4) return;
+      const next = el.scrollLeft + 210 >= maxScroll - 4 ? 0 : el.scrollLeft + 210;
+      el.scrollTo({ left: next, behavior: "smooth" });
+    }, 3500);
+    return () => clearInterval(id);
+  }, []);
 
   const factoryShortcuts = [
-    { label: "1. Raw Cable", href: "/cable-calculator", style: "bg-slate-900 text-white hover:bg-slate-800" },
-    { label: "2. Data Cable", href: "/cable-calculator?tab=ready", style: "bg-emerald-600 text-white hover:bg-emerald-700" },
-    { label: "3. Orders & Live", href: "/cable-calculator?tab=orders", style: "bg-blue-600 text-white hover:bg-blue-700" },
-    { label: "Supervisor Board", href: "/supervisor", style: "bg-white text-slate-800 border border-amber-300 hover:bg-amber-100/60" },
+    {
+      label: "1. Cable Costing",
+      sub: "Raw SWG & Data Cable",
+      href: "/cable-calculator",
+      icon: <Cable className="w-4 h-4 text-white" />,
+      iconBg: "bg-slate-900",
+      cardCls: "bg-white/75 hover:bg-white border-slate-200/80 text-slate-900",
+    },
+    {
+      label: "2. Production Orders",
+      sub: "Orders & Stage WIP",
+      href: "/orders",
+      icon: <ClipboardList className="w-4 h-4 text-white" />,
+      iconBg: "bg-emerald-600",
+      cardCls: "bg-emerald-50/75 hover:bg-emerald-50 border-emerald-200/80 text-emerald-950",
+    },
+    {
+      label: "3. Live Machines",
+      sub: "Hourly, Rework & Report",
+      href: "/live",
+      icon: <Clock className="w-4 h-4 text-white" />,
+      iconBg: "bg-blue-600",
+      cardCls: "bg-blue-50/75 hover:bg-blue-50 border-blue-200/80 text-blue-950",
+    },
+    {
+      label: "4. Staff Attendance",
+      sub: "Biometric Face In / Out",
+      href: "/attendance",
+      icon: <Users className="w-4 h-4 text-white" />,
+      iconBg: "bg-amber-500",
+      cardCls: "bg-amber-50/75 hover:bg-amber-50 border-amber-200/80 text-amber-950",
+    },
   ];
 
   const tools = [
@@ -38,26 +79,6 @@ function HomeContent() {
       color: "bg-indigo-500 shadow-indigo-500/20",
       cardBg: "bg-indigo-50 border-indigo-200",
       badgeColor: "text-indigo-600 bg-indigo-100/50 border-indigo-200",
-    },
-    {
-      title: "Word & Character",
-      description: "Count words, characters, and check keyword density in real-time.",
-      icon: <Type className="w-5 h-5 text-white" />,
-      href: "/word-counter",
-      category: "Text",
-      color: "bg-violet-500 shadow-violet-500/20",
-      cardBg: "bg-violet-50 border-violet-200",
-      badgeColor: "text-violet-600 bg-violet-100/50 border-violet-200",
-    },
-    {
-      title: "JSON Formatter",
-      description: "Format, validate, and beautify your JSON data securely in the browser.",
-      icon: <Code className="w-5 h-5 text-white" />,
-      href: "/json-formatter",
-      category: "Developer",
-      color: "bg-emerald-500 shadow-emerald-500/20",
-      cardBg: "bg-emerald-50 border-emerald-200",
-      badgeColor: "text-emerald-700 bg-emerald-100/50 border-emerald-200",
     },
     {
       title: "Image Compressor",
@@ -89,26 +110,6 @@ function HomeContent() {
       cardBg: "bg-pink-50 border-pink-200",
       badgeColor: "text-pink-600 bg-pink-100/50 border-pink-200",
     },
-    {
-      title: "Background Remover",
-      description: "Remove image backgrounds instantly and securely. 100% local AI processing.",
-      icon: <Sparkles className="w-5 h-5 text-white" />,
-      href: "/bg-remover",
-      category: "Media",
-      color: "bg-teal-500 shadow-teal-500/20",
-      cardBg: "bg-teal-50 border-teal-200",
-      badgeColor: "text-teal-700 bg-teal-100/50 border-teal-200",
-    },
-    {
-      title: "AI Product Generator",
-      description: "Generate 5 premium e-commerce infographic images from a single product photo.",
-      icon: <Wand2 className="w-5 h-5 text-white" />,
-      href: "/ai-infographics",
-      category: "Media",
-      color: "bg-amber-500 shadow-amber-500/20",
-      cardBg: "bg-amber-50 border-amber-200",
-      badgeColor: "text-amber-700 bg-amber-100/50 border-amber-200",
-    },
   ];
 
   const filteredTools = tools.filter(tool =>
@@ -118,77 +119,95 @@ function HomeContent() {
   );
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-2 sm:gap-3">
-      {/* Compact Hero & Mobile Search */}
-      <section className="flex flex-col items-center text-center gap-1.5 px-1 w-full">
-        <div className="w-full flex items-center justify-center gap-2">
-          <h1 className="text-base sm:text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            Superfast{" "}
-            <span className="bg-gradient-to-r from-blue-600 to-indigo-600 text-transparent bg-clip-text">Online Tools</span>
-          </h1>
-          <span className="hidden sm:inline text-xs text-slate-500 font-medium">
-            • 100% Secure &amp; Local
-          </span>
-        </div>
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-2.5 sm:gap-3 pt-1">
+      {/* Main Featured Factory Suite (Glassmorphism Hero) */}
+      {(!searchQuery || "cable wire data order live attendance".includes(searchQuery.toLowerCase())) && (
+        <section className="relative overflow-hidden rounded-[24px] border border-white/80 bg-white/65 backdrop-blur-xl p-3.5 sm:p-5 shadow-[0_10px_35px_rgba(15,23,42,0.06)] space-y-3">
+          <div className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-amber-300/20 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-blue-300/20 blur-2xl" />
 
-        <div className="w-full md:hidden">
-          <GlobalSearch className="w-full" />
-        </div>
-      </section>
-
-      {/* Main Featured Factory Suite (Compact) */}
-      {(!searchQuery || "cable wire data order supervisor".includes(searchQuery.toLowerCase())) && (
-        <section className="rounded-2xl sm:rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50/70 p-3 sm:p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2.5">
+          <div className="relative flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm shrink-0">
                 <Cable className="w-5 h-5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h2 className="text-sm sm:text-lg font-black text-slate-900 leading-tight">Cable &amp; Wire Calculator</h2>
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-800 border border-amber-200">
-                    Factory Suite
+                  <h2 className="text-sm sm:text-lg font-black text-slate-900 leading-tight">
+                    KhataHisab Factory Suite
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100/90 text-amber-800 border border-amber-200">
+                    Pro Workspace
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                  Raw Wire SWG • Data Cable Rates • Orders &amp; Live Machines
+                  Costing • Orders • Live Machines • Biometric Attendance
                 </p>
               </div>
             </div>
-            <Link
-              href="/cable-calculator"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-xs font-extrabold text-amber-900 shrink-0"
-            >
-              <ClipboardList className="w-3.5 h-3.5" />
-              <span>Open</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
+          <div className="relative grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
             {factoryShortcuts.map((btn) => (
               <Link
                 key={btn.href}
                 href={btn.href}
-                className={`px-2 py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold text-center transition shadow-2xs ${btn.style}`}
+                className={`group p-2.5 sm:p-3 rounded-2xl border backdrop-blur-md shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 active:scale-95 flex flex-col justify-between gap-2 ${btn.cardCls}`}
               >
-                {btn.label}
+                <div className="flex items-center justify-between gap-1">
+                  <div className={`w-8 h-8 rounded-xl ${btn.iconBg} flex items-center justify-center shadow-xs`}>
+                    {btn.icon}
+                  </div>
+                  <ArrowUpRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-90 transition-opacity" />
+                </div>
+                <div>
+                  <div className="text-xs sm:text-sm font-black leading-tight">{btn.label}</div>
+                  <div className="text-[10px] font-semibold opacity-70 truncate mt-0.5">{btn.sub}</div>
+                </div>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      {/* Other Tools Grid */}
-      <section>
+      {/* Other Tools Horizontal Slider (Auto + Manual Swipe) */}
+      <section className="space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+            Business &amp; Utility Tools
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => sliderRef.current?.scrollBy({ left: -210, behavior: "smooth" })}
+              className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-black text-slate-600"
+              aria-label="Previous tool"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => sliderRef.current?.scrollBy({ left: 210, behavior: "smooth" })}
+              className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-black text-slate-600"
+              aria-label="Next tool"
+            >
+              ›
+            </button>
+          </div>
+        </div>
         {filteredTools.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 px-0">
+          <div
+            ref={sliderRef}
+            onMouseEnter={() => { pausedRef.current = true; }}
+            onMouseLeave={() => { pausedRef.current = false; }}
+            onTouchStart={() => { pausedRef.current = true; }}
+            className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {filteredTools.map((tool, idx) => (
               <Link
                 key={idx}
                 href={tool.href}
-                className={`group relative flex flex-col p-2.5 sm:p-3.5 rounded-2xl border shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 active:scale-95 ${tool.cardBg}`}
+                className={`group shrink-0 w-[185px] sm:w-[215px] snap-start flex flex-col p-2.5 sm:p-3 rounded-2xl border border-white/80 backdrop-blur-md shadow-2xs hover:shadow-md transition-all duration-200 active:scale-95 ${tool.cardBg}`}
               >
                 <div className="flex items-center gap-2 mb-1">
                   <div className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl shadow-xs shrink-0 ${tool.color}`}>

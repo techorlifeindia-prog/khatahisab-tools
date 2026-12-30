@@ -4,9 +4,10 @@
 import { useState } from "react";
 import { useLocalPref } from "@/lib/useLocalPref";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowDown, ArrowUp, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
+import LiveCameraModal from "@/components/LiveCameraModal";
 import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker, ProductionStage } from "@/app/api/supervisor-hourly/route";
 
 const isMouldStage = (s: string) => /mold|mould|dai|die/i.test(s);
@@ -76,6 +77,8 @@ export default function MachineQrSetupModal({
   const [machineStage, setMachineStage] = useState("Production");
   const [cavity, setCavity] = useState("1");
   const [targetPerHour, setTargetPerHour] = useState("500");
+  const [facePhoto, setFacePhoto] = useState("");
+  const [faceCamOpen, setFaceCamOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
@@ -100,6 +103,7 @@ export default function MachineQrSetupModal({
     const defs = nextTab === "stages" ? { cav: "1", tgt: "500" } : defaultsForStage(st, nextTab);
     setCavity(defs.cav);
     setTargetPerHour(defs.tgt);
+    setFacePhoto("");
   };
 
   // [TL-SUP-F-CM-01: Add or Update Machine / Worker / Mould Entry]
@@ -126,6 +130,7 @@ export default function MachineQrSetupModal({
           id: editingId || `w_${Date.now().toString(36)}`,
           name: cleanName,
           primaryRole: "Operator",
+          facePhoto: facePhoto || undefined,
         };
         const nextList = editingId
           ? workers.map((w) => (w.id === editingId ? nextItem : w))
@@ -180,6 +185,7 @@ export default function MachineQrSetupModal({
       const w = workers.find((x) => x.id === id);
       if (!w) return;
       setName(w.name);
+      setFacePhoto(w.facePhoto || "");
     } else if (tab === "moulds") {
       const d = moulds.find((x) => x.id === id);
       if (!d) return;
@@ -505,12 +511,27 @@ export default function MachineQrSetupModal({
                   )}
                 </>
               )}
+              {tab === "workers" && (
+                <button
+                  type="button"
+                  disabled={!name.trim()}
+                  onClick={() => setFaceCamOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                    facePhoto
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{facePhoto ? "Face Ready ✓" : "Face Photo"}</span>
+                </button>
+              )}
               <button
                 type="submit"
                 disabled={saving || !name.trim()}
                 className={`inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl text-white text-xs font-extrabold disabled:opacity-50 ${
                   editingId ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"
-                } ${tab === "workers" && !editingId ? "w-full" : "shrink-0"}`}
+                } ${tab === "workers" && !editingId ? "flex-1" : "shrink-0"}`}
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>
@@ -674,6 +695,13 @@ export default function MachineQrSetupModal({
           )}
         </div>
       </div>
+      <LiveCameraModal
+        open={faceCamOpen}
+        title="Worker Face Photo"
+        facingMode="user"
+        onCapture={(dataUrl) => setFacePhoto(dataUrl)}
+        onClose={() => setFaceCamOpen(false)}
+      />
     </ModalPortal>
   );
 }

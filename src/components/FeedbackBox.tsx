@@ -83,13 +83,19 @@ export function FeedbackBox() {
     }
   };
 
-  const isCableApp = pathname === "/cable-calculator" || pathname.startsWith("/cable-calculator/");
+  const hasBottomBar =
+    pathname === "/" ||
+    pathname === "/orders" ||
+    pathname === "/live" ||
+    pathname === "/attendance" ||
+    pathname === "/cable-calculator" ||
+    pathname.startsWith("/cable-calculator/");
 
   return (
     <div
       ref={panelRef}
       className={`fixed right-3 lg:right-4 z-[60] ${
-        isCableApp ? "bottom-[74px] lg:bottom-4" : "bottom-4"
+        hasBottomBar ? "bottom-[78px] md:bottom-4" : "bottom-4"
       }`}
     >
       {!isOpen ? (

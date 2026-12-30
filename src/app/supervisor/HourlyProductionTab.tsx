@@ -34,6 +34,7 @@ import type {
   FactoryWorker,
   HourlyProductionLog,
   ProductionStage,
+  WorkerAttendanceEntry,
 } from "@/app/api/supervisor-hourly/route";
 
 const DEFAULT_SHIFT: FactoryShift = { startHour: 9, lunchHour: 13, endHour: 18 };
@@ -52,14 +53,16 @@ function BorderField({ label, children, className = "" }: { label: string; child
 interface Props {
   orders: ProductionOrder[];
   onOrdersSynced: (nextOrders: ProductionOrder[]) => void;
+  initialWorkerId?: string;
 }
 
-export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
+export default function HourlyProductionTab({ orders, onOrdersSynced, initialWorkerId }: Props) {
   const [machines, setMachines] = useState<FactoryMachine[]>([]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
   const [moulds, setMoulds] = useState<FactoryMould[]>([]);
   const [stages, setStages] = useState<ProductionStage[]>([]);
   const [shift, setShift] = useState<FactoryShift>(DEFAULT_SHIFT);
+  const [attendanceByDate, setAttendanceByDate] = useState<Record<string, WorkerAttendanceEntry[]>>({});
   const [logs, setLogs] = useState<HourlyProductionLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -128,6 +131,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             moulds?: FactoryMould[];
             stages?: ProductionStage[];
             shift?: FactoryShift;
+            attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
             logs?: HourlyProductionLog[];
           } | null
         ) => {
@@ -140,10 +144,11 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           setMoulds(dList);
           if (Array.isArray(data.stages)) setStages(data.stages);
           if (data.shift) setShift(data.shift);
+          if (data.attendanceByDate) setAttendanceByDate(data.attendanceByDate);
           setLogs(Array.isArray(data.logs) ? data.logs : []);
           if (mList[0]) {
             setMachineId(mList[0].id);
-            if (mList[0].activeWorkerId) setWorkerId(mList[0].activeWorkerId);
+            if (!initialWorkerId && mList[0].activeWorkerId) setWorkerId(mList[0].activeWorkerId);
             if (mList[0].activeMouldId) setMouldId(mList[0].activeMouldId);
             const today = new Date().toISOString().slice(0, 10);
             const hasTodayLog = (Array.isArray(data.logs) ? data.logs : []).some(
@@ -153,7 +158,11 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
               setPrevCounter(String(mList[0].lastCounter));
             }
           }
-          if (wList[0]) setWorkerId((prev) => prev || wList[0].id);
+          if (initialWorkerId && wList.some((w) => w.id === initialWorkerId)) {
+            setWorkerId(initialWorkerId);
+          } else if (wList[0]) {
+            setWorkerId((prev) => prev || wList[0].id);
+          }
         }
       )
       .finally(() => {
@@ -162,7 +171,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialWorkerId]);
 
   // [TL-SUP-F-CM-03: Hourly Alarm Timer + Screen Wake Lock]
   useEffect(() => {
@@ -200,6 +209,20 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     !editingLogId && Number(hourSlot.slice(0, 2)) < shift.startHour
       ? `${String(shift.startHour).padStart(2, "0")}:00`
       : hourSlot;
+  const plannedSlots = useMemo(() => {
+    if (editingLogId || reworkMode || hoursCount <= 1) return [effectiveHourSlot];
+    const slots: string[] = [];
+    let hr = Number(effectiveHourSlot.slice(0, 2));
+    while (slots.length < hoursCount && hr <= 23) {
+      if (slots.length > 0 && shift.lunchHour !== null && hr === shift.lunchHour) {
+        hr += 1;
+        continue;
+      }
+      slots.push(`${String(hr).padStart(2, "0")}:00`);
+      hr += 1;
+    }
+    return slots.length > 0 ? slots : [effectiveHourSlot];
+  }, [editingLogId, reworkMode, hoursCount, effectiveHourSlot, shift.lunchHour]);
   const effectiveTarget = effectiveShotsTarget * effectiveCavity;
   const isShotsMode = effectiveCavity > 1 && qtyUnit === "shots";
   const resolvedQtyPcs = Math.max(0, (Number(qtyInput) || 0) * (isShotsMode ? effectiveCavity : 1));
@@ -415,17 +438,20 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           rejectPcs: rej,
           rejectType: rej > 0 ? (reworkMode ? "scrap" : rejectType) : undefined,
           isOt: reworkMode ? false : isOt,
+          splitSlots: plannedSlots.length > 1 ? plannedSlots : undefined,
           proofImage: proofImage || undefined,
         }),
       });
       const data = (await res.json()) as {
         machines?: FactoryMachine[];
         logs?: HourlyProductionLog[];
+        attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
         orders?: ProductionOrder[];
       };
       if (res.ok) {
         if (Array.isArray(data.machines)) setMachines(data.machines);
         if (Array.isArray(data.logs)) setLogs(data.logs);
+        if (data.attendanceByDate) setAttendanceByDate(data.attendanceByDate);
         if (Array.isArray(data.orders)) onOrdersSynced(data.orders);
         if (currCounter) setPrevCounter(currCounter);
         setCurrCounter("");
@@ -547,15 +573,78 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     const handled = dayLogs.filter((l) => l.isRework).reduce((s, l) => s + l.qtyPcs + (l.rejectPcs || 0), 0);
     return Math.max(0, added - handled);
   }, [dayLogs]);
+  const reportStats = useMemo(() => {
+    const totalTarget = dayLogs.reduce((s, l) => s + (l.targetPcs || 0), 0);
+    const efficiencyPct = totalTarget > 0 ? Math.round((totalDayPcs / totalTarget) * 100) : 0;
+    const rejDenom = totalDayPcs + totalDayReject;
+    const rejectPct = rejDenom > 0 ? ((totalDayReject / rejDenom) * 100).toFixed(1) : "0.0";
+    const topWorker = workerTotals.length > 0 ? [...workerTotals].sort((a, b) => b.pcs - a.pcs)[0] : null;
+    const stMap = new Map<string, { name: string; pcs: number; rej: number; target: number }>();
+    const ordMap = new Map<string, { id: string; label: string; pcs: number; rej: number }>();
+    dayLogs.forEach((l) => {
+      const stName = l.stage || machines.find((m) => m.id === l.machineId)?.stage || "Production";
+      const stCur = stMap.get(stName) || { name: stName, pcs: 0, rej: 0, target: 0 };
+      stCur.pcs += l.qtyPcs;
+      stCur.rej += l.rejectPcs || 0;
+      stCur.target += l.targetPcs || 0;
+      stMap.set(stName, stCur);
+      if (l.orderId) {
+        const oCur = ordMap.get(l.orderId) || { id: l.orderId, label: l.orderLabel || l.orderId, pcs: 0, rej: 0 };
+        oCur.pcs += l.qtyPcs;
+        oCur.rej += l.rejectPcs || 0;
+        ordMap.set(l.orderId, oCur);
+      }
+    });
+    const stageOrder = new Map(stages.map((s, idx) => [s.name, idx]));
+    const stageRows = Array.from(stMap.values()).sort(
+      (a, b) => (stageOrder.get(a.name) ?? 999) - (stageOrder.get(b.name) ?? 999)
+    );
+    return {
+      totalTarget,
+      efficiencyPct,
+      rejectPct,
+      topWorker,
+      stageRows,
+      orderRows: Array.from(ordMap.values()),
+    };
+  }, [dayLogs, workerTotals, totalDayPcs, totalDayReject, machines, stages]);
   const nowDate = new Date(nowMs);
   const nowTotalMins = nowDate.getHours() * 60 + nowDate.getMinutes();
   const isTodaySelected = filterDate === nowDate.toISOString().slice(0, 10);
+  const todayAttendance = useMemo(() => attendanceByDate[filterDate] || [], [attendanceByDate, filterDate]);
+  const idleWorkers = useMemo(() => {
+    const activeWorkerIds = new Set(dayLogs.map((l) => l.workerId));
+    return todayAttendance
+      .filter((a) => !activeWorkerIds.has(a.workerId) && !a.assignedMachineId)
+      .map((a) => ({
+        ...a,
+        name: workers.find((w) => w.id === a.workerId)?.name || a.workerId,
+      }));
+  }, [todayAttendance, dayLogs, workers]);
 
   const shareDailyReport = () => {
     const lines = [
       `*DAILY PRODUCTION REPORT (${filterDate})*`,
       `• Shift: ${String(shift.startHour).padStart(2, "0")}:00–${String(shift.endHour).padStart(2, "0")}:00`,
-      `• Total Ready: *${totalDayPcs.toLocaleString("en-IN")} pcs*${totalDayOtPcs > 0 ? ` (OT: ${totalDayOtPcs})` : ""} | Reject: ${totalDayReject}`,
+      `• Total Ready: *${totalDayPcs.toLocaleString("en-IN")} pcs*${reportStats.totalTarget > 0 ? ` (${reportStats.efficiencyPct}% eff.)` : ""}${totalDayOtPcs > 0 ? ` | OT: ${totalDayOtPcs}` : ""}`,
+      `• Reject: ${totalDayReject} (${reportStats.rejectPct}%)${reworkPool > 0 ? ` | Rework Pending: ${reworkPool}` : ""}`,
+      ...(reportStats.stageRows.length > 0
+        ? [
+            "",
+            "*Stage-Wise Summary:*",
+            ...reportStats.stageRows.map((s) => {
+              const stk = stageStockMap[s.name];
+              return `• ${s.name}: ${s.pcs} pcs${s.rej > 0 ? ` (Rej: ${s.rej})` : ""}${typeof stk === "number" ? ` • Stock: ${stk}` : ""}`;
+            }),
+          ]
+        : []),
+      ...(reportStats.orderRows.length > 0
+        ? [
+            "",
+            "*Order-Wise Work:*",
+            ...reportStats.orderRows.map((o) => `• ${o.label}: +${o.pcs} pcs${o.rej > 0 ? ` (Rej: ${o.rej})` : ""}`),
+          ]
+        : []),
       "",
       "*Worker Summary:*",
       ...workerTotals.map((w) => {
@@ -631,6 +720,31 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
           </button>
         </div>
       </div>
+
+      {isTodaySelected && idleWorkers.length > 0 && (
+        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5 text-xs font-extrabold text-amber-900">
+          <div className="flex items-center justify-between gap-2">
+            <span>⚠️ Idle Worker Alert ({idleWorkers.length} present, no work allotted yet):</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {idleWorkers.map((iw) => (
+              <button
+                key={iw.workerId}
+                type="button"
+                onClick={() => {
+                  setReworkMode(false);
+                  setWorkerId(iw.workerId);
+                  setFormPref("1");
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-[11px] font-extrabold text-amber-900"
+              >
+                + Assign {iw.name} (In {iw.inTime})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {alarmDue && (
         <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5 text-xs font-extrabold text-amber-900">
@@ -917,7 +1031,9 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             title="Hours covered (auto-multiplies target)"
           >
             {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>{n}h ({effectiveTarget * n})</option>
+              <option key={n} value={n}>
+                {n === 8 ? `Full (${effectiveTarget * n})` : `${n}h (${effectiveTarget * n})`}
+              </option>
             ))}
           </select>
 
@@ -940,7 +1056,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             <option value="">No Order Link (General Stock)</option>
             {activeOrders.map((o) => (
               <option key={o.id} value={o.id}>
-                Link Order: {o.customerName} ({o.readyPcs || 0}/{o.qtyPcs})
+                {o.customerName} • {o.cableTitle}{o.color ? ` (${o.color})` : ""} — {o.readyPcs || 0}/{o.qtyPcs}
               </option>
             ))}
           </select>
@@ -976,6 +1092,17 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             </button>
           )}
         </div>
+
+        {plannedSlots.length > 1 && (
+          <div className="px-2.5 py-1 rounded-lg bg-emerald-50/80 border border-emerald-200 text-[11px] font-semibold text-emerald-800 flex flex-wrap items-center justify-between gap-1">
+            <span>
+              Auto-split ({plannedSlots.length} slots): <strong>{plannedSlots[0]} → {plannedSlots[plannedSlots.length - 1]}</strong>
+            </span>
+            {resolvedQtyPcs > 0 && (
+              <span>~{Math.round(resolvedQtyPcs / plannedSlots.length).toLocaleString("en-IN")} pcs/hr</span>
+            )}
+          </div>
+        )}
 
         {orderId && stages.length > 0 && activeMachine?.stage && (() => {
           const stIdx = stages.findIndex((s) => s.name === activeMachine.stage);
@@ -1065,9 +1192,9 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
       </div>
 
       {showReport && hourlyChart.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-black text-slate-800">Hourly Output Graph ({filterDate})</span>
+            <span className="text-xs font-black text-slate-800">Smart Factory Report ({filterDate})</span>
             <button
               type="button"
               onClick={shareDailyReport}
@@ -1077,7 +1204,77 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
               <span>WhatsApp Report</span>
             </button>
           </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {[
+              {
+                label: "Efficiency",
+                val: reportStats.totalTarget > 0 ? `${reportStats.efficiencyPct}%` : `${totalDayPcs} pcs`,
+                cls: "bg-blue-50 border-blue-200 text-blue-800",
+              },
+              {
+                label: "Reject",
+                val: `${totalDayReject} (${reportStats.rejectPct}%)`,
+                cls: totalDayReject > 0 ? "bg-red-50 border-red-200 text-red-700" : "bg-slate-50 border-slate-200 text-slate-700",
+              },
+              {
+                label: "Rework Pool",
+                val: `${reworkPool} pcs`,
+                cls: reworkPool > 0 ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-slate-50 border-slate-200 text-slate-700",
+              },
+              {
+                label: "Top Worker",
+                val: reportStats.topWorker ? `${reportStats.topWorker.name} (${reportStats.topWorker.pcs})` : "—",
+                cls: "bg-emerald-50 border-emerald-200 text-emerald-800",
+              },
+            ].map((k) => (
+              <div key={k.label} className={`px-2.5 py-1.5 rounded-xl border ${k.cls}`}>
+                <div className="text-[10px] font-bold opacity-75">{k.label}</div>
+                <div className="text-xs font-black truncate">{k.val}</div>
+              </div>
+            ))}
+          </div>
+
+          {reportStats.stageRows.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-[10px] font-extrabold text-slate-500 uppercase">Stage-Wise Output</div>
+              <div className="flex flex-wrap gap-1.5">
+                {reportStats.stageRows.map((s) => {
+                  const stk = stageStockMap[s.name];
+                  return (
+                    <span
+                      key={s.name}
+                      className="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-800"
+                    >
+                      {s.name}: <strong>{s.pcs}</strong>
+                      {s.rej > 0 && <span className="text-red-600"> ({s.rej} Rej)</span>}
+                      {typeof stk === "number" && <span className="text-blue-700"> • Stock {stk}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {reportStats.orderRows.length > 0 && (
+            <div className="space-y-1">
+              <div className="text-[10px] font-extrabold text-slate-500 uppercase">Order-Wise Work</div>
+              <div className="flex flex-wrap gap-1.5">
+                {reportStats.orderRows.map((o) => (
+                  <span
+                    key={o.id}
+                    className="px-2 py-1 rounded-lg bg-blue-50/70 border border-blue-200 text-[11px] font-bold text-blue-900"
+                  >
+                    {o.label}: <strong>+{o.pcs}</strong>
+                    {o.rej > 0 && <span className="text-red-600"> ({o.rej} Rej)</span>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-1.5">
+            <div className="text-[10px] font-extrabold text-slate-500 uppercase">Hourly Output</div>
             {hourlyChart.map((h) => {
               const pct = h.target > 0 ? Math.min(100, Math.round((h.pcs / h.target) * 100)) : 100;
               const tone = getTargetTone(h.target > 0 ? pct : null);
