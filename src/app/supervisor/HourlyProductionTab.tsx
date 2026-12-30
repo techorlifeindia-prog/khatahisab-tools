@@ -184,11 +184,19 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
     if (opts.forceHourSlot) {
       setHoursCount(1);
       setHourSlot(opts.forceHourSlot);
+      setIsOt(Number(opts.forceHourSlot.slice(0, 2)) > shift.endHour);
+    } else if (opts.lastHour) {
+      const lastHr = Number(opts.lastHour.slice(0, 2));
+      let nextHr = Number.isFinite(lastHr) ? lastHr + 1 : nowHr;
+      if (shift.lunchHour !== null && nextHr === shift.lunchHour) nextHr += 1;
+      nextHr = Math.min(23, Math.max(shift.startHour, nextHr));
+      setHoursCount(1);
+      setHourSlot(`${String(nextHr).padStart(2, "0")}:00`);
+      setIsOt(nextHr > shift.endHour);
     } else {
-      const lastHr = opts.lastHour ? Number(opts.lastHour.slice(0, 2)) : nowHr - 1;
-      const missedHrs = Number.isFinite(lastHr) && nowHr > lastHr ? Math.min(8, nowHr - lastHr) : 1;
-      setHoursCount(missedHrs);
+      setHoursCount(1);
       setHourSlot(`${String(nowHr).padStart(2, "0")}:00`);
+      setIsOt(nowHr > shift.endHour);
     }
     setWorkerId(opts.workerId);
     if (opts.orderId !== undefined) setOrderId(opts.orderId);
@@ -361,6 +369,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
         setAlarmDue(false);
         setToastMsg(editingLogId ? "Entry updated!" : "Hourly entry saved!");
         setEditingLogId(null);
+        setFormPref("0");
       }
     } finally {
       setSaving(false);
@@ -394,21 +403,28 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
   };
 
   const dayLogs = useMemo(() => logs.filter((l) => l.date === filterDate), [logs, filterDate]);
+  const isEntryOt = (l: HourlyProductionLog) => Boolean(l.isOt) || Number(l.hourSlot.slice(0, 2)) > shift.endHour;
   const totalDayPcs = dayLogs.reduce((s, l) => s + l.qtyPcs, 0);
-  const totalDayOtPcs = dayLogs.reduce((s, l) => s + (l.isOt ? l.qtyPcs : 0), 0);
+  const totalDayOtPcs = dayLogs.reduce((s, l) => s + (isEntryOt(l) ? l.qtyPcs : 0), 0);
   const totalDayReject = dayLogs.reduce((s, l) => s + l.rejectPcs, 0);
   const workerTotals = useMemo(() => {
-    const map = new Map<string, { workerId: string; name: string; pcs: number; target: number; rej: number; logs: HourlyProductionLog[] }>();
+    const map = new Map<string, { workerId: string; name: string; pcs: number; otPcs: number; target: number; rej: number; logs: HourlyProductionLog[] }>();
     dayLogs.forEach((l) => {
-      const cur = map.get(l.workerId) || { workerId: l.workerId, name: l.workerName, pcs: 0, target: 0, rej: 0, logs: [] };
+      const cur = map.get(l.workerId) || { workerId: l.workerId, name: l.workerName, pcs: 0, otPcs: 0, target: 0, rej: 0, logs: [] };
       cur.pcs += l.qtyPcs;
+      if (Boolean(l.isOt) || Number(l.hourSlot.slice(0, 2)) > shift.endHour) cur.otPcs += l.qtyPcs;
       cur.target += l.targetPcs || 0;
       cur.rej += l.rejectPcs;
       cur.logs.push(l);
       map.set(l.workerId, cur);
     });
-    return Array.from(map.values()).sort((a, b) => b.pcs - a.pcs);
-  }, [dayLogs]);
+    return Array.from(map.values())
+      .map((g) => ({
+        ...g,
+        logs: [...g.logs].sort((a, b) => b.hourSlot.localeCompare(a.hourSlot) || b.createdAt.localeCompare(a.createdAt)),
+      }))
+      .sort((a, b) => b.pcs - a.pcs);
+  }, [dayLogs, shift.endHour]);
   const hourlyChart = useMemo(() => {
     const map = new Map<string, { hour: string; pcs: number; target: number }>();
     dayLogs.forEach((l) => {
@@ -689,7 +705,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
             onChange={(e) => {
               const nextSlot = e.target.value;
               setHourSlot(nextSlot);
-              setIsOt(Number(nextSlot.slice(0, 2)) >= shift.endHour);
+              setIsOt(Number(nextSlot.slice(0, 2)) > shift.endHour);
             }}
             className="px-2 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700"
             title="Hour Slot"
@@ -868,6 +884,9 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                       </div>
                       <div className="text-[11px] font-semibold text-slate-500 truncate">
                         Last: {latest.hourSlot} • {latest.machineName}
+                        {wg.otPcs > 0 && (
+                          <span className="ml-1.5 text-amber-700 font-extrabold">• OT: {wg.otPcs}</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -924,13 +943,13 @@ export default function HourlyProductionTab({ orders, onOrdersSynced }: Props) {
                       const gapStart = `${String(firstMissedHr).padStart(2, "0")}:00`;
                       const gapEnd = `${String(currHr - 1).padStart(2, "0")}:00`;
                       return (
-                        <div key={l.id}>
+                        <div key={l.id} className={isEntryOt(l) ? "bg-amber-50/70" : ""}>
                           <div className="px-3 py-1.5 flex items-center justify-between gap-2 text-[11px]">
                             <div className="min-w-0">
                               <div className="font-bold text-slate-800 truncate">
                                 {l.hourSlot} • {l.machineName}{l.mouldName ? ` (${l.mouldName})` : ""}
-                                {l.isOt && (
-                                  <span className="ml-1.5 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9px] font-black">
+                                {isEntryOt(l) && (
+                                  <span className="ml-1.5 px-1.5 py-0.2 rounded bg-amber-200 text-amber-900 text-[9px] font-black">
                                     OT
                                   </span>
                                 )}
