@@ -16,7 +16,7 @@ export function Footer() {
   if (pathname !== "/") return null;
 
   return (
-    <footer className="w-full border-t border-slate-200/80 bg-white/80 mt-auto relative z-10">
+    <footer className="hidden md:block w-full border-t border-slate-200/80 bg-white/80 mt-auto relative z-10">
       <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-500">
         <span>
           &copy; {new Date().getFullYear()} <strong className="text-slate-700">Madhav Mayur Mart LLP</strong> • KhataHisab
