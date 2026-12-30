@@ -4,18 +4,56 @@
 import { useState } from "react";
 import { useLocalPref } from "@/lib/useLocalPref";
 import { QRCodeSVG } from "qrcode.react";
-import { Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
-import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker } from "@/app/api/supervisor-hourly/route";
+import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker, ProductionStage } from "@/app/api/supervisor-hourly/route";
+
+const isMouldStage = (s: string) => /mold|mould|dai|die/i.test(s);
+
+const STAGE_TEMPLATES: { label: string; stages: { name: string; cav: number; tgt: number }[] }[] = [
+  {
+    label: "Data Cable (10)",
+    stages: [
+      { name: "Cutting", cav: 1, tgt: 1000 },
+      { name: "Both-Side Soldering", cav: 1, tgt: 1000 },
+      { name: "Visual Check", cav: 1, tgt: 500 },
+      { name: "Inner Mould", cav: 3, tgt: 180 },
+      { name: "Inner Testing", cav: 1, tgt: 500 },
+      { name: "Outer Mould", cav: 3, tgt: 180 },
+      { name: "Final Testing", cav: 1, tgt: 500 },
+      { name: "Printing", cav: 1, tgt: 500 },
+      { name: "Folding & Binding", cav: 1, tgt: 500 },
+      { name: "Packing", cav: 1, tgt: 500 },
+    ],
+  },
+  {
+    label: "Charger (6)",
+    stages: [
+      { name: "PCB Check", cav: 1, tgt: 500 },
+      { name: "Soldering", cav: 1, tgt: 500 },
+      { name: "Testing", cav: 1, tgt: 500 },
+      { name: "Body Mould / Seal", cav: 3, tgt: 180 },
+      { name: "Final QC", cav: 1, tgt: 500 },
+      { name: "Packing", cav: 1, tgt: 500 },
+    ],
+  },
+];
 
 interface Props {
   open: boolean;
   machines: FactoryMachine[];
   workers: FactoryWorker[];
   moulds: FactoryMould[];
+  stages: ProductionStage[];
   shift: FactoryShift;
-  onSaveSetup: (machines: FactoryMachine[], workers: FactoryWorker[], moulds: FactoryMould[], shift?: FactoryShift) => Promise<void>;
+  onSaveSetup: (
+    machines: FactoryMachine[],
+    workers: FactoryWorker[],
+    moulds: FactoryMould[],
+    shift?: FactoryShift,
+    stages?: ProductionStage[]
+  ) => Promise<void>;
   onClose: () => void;
 }
 
@@ -24,27 +62,44 @@ export default function MachineQrSetupModal({
   machines,
   workers,
   moulds,
+  stages,
   shift,
   onSaveSetup,
   onClose,
 }: Props) {
   const [tabPref, setTabPref] = useLocalPref("kh_sup_setup_tab", "machines");
-  const tab: "machines" | "workers" | "moulds" =
-    tabPref === "workers" || tabPref === "moulds" ? tabPref : "machines";
+  const tab: "machines" | "workers" | "moulds" | "stages" =
+    tabPref === "workers" || tabPref === "moulds" || tabPref === "stages" ? tabPref : "machines";
   const [editingId, setEditingId] = useState<string | null>(null);
   const [printOnlyId, setPrintOnlyId] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [cavity, setCavity] = useState("3");
-  const [targetPerHour, setTargetPerHour] = useState("180");
+  const [machineStage, setMachineStage] = useState("Production");
+  const [cavity, setCavity] = useState("1");
+  const [targetPerHour, setTargetPerHour] = useState("500");
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
 
-  const resetForm = () => {
+  const defaultsForStage = (stageName: string, currentTab: typeof tab) => {
+    if (currentTab === "moulds") return { cav: "3", tgt: "180" };
+    const found = stages.find((s) => s.name === stageName);
+    if (found) {
+      return {
+        cav: String(found.defaultCavity || (isMouldStage(stageName) ? 3 : 1)),
+        tgt: String(found.defaultTargetPerHour || (isMouldStage(stageName) ? 180 : 500)),
+      };
+    }
+    return isMouldStage(stageName) ? { cav: "3", tgt: "180" } : { cav: "1", tgt: "500" };
+  };
+
+  const resetForm = (nextTab: typeof tab = tab) => {
     setEditingId(null);
     setName("");
-    setCavity("3");
-    setTargetPerHour("180");
+    const st = stages[0]?.name || "Production";
+    setMachineStage(st);
+    const defs = nextTab === "stages" ? { cav: "1", tgt: "500" } : defaultsForStage(st, nextTab);
+    setCavity(defs.cav);
+    setTargetPerHour(defs.tgt);
   };
 
   // [TL-SUP-F-CM-01: Add or Update Machine / Worker / Mould Entry]
@@ -58,7 +113,7 @@ export default function MachineQrSetupModal({
         const nextItem: FactoryMachine = {
           id: editingId || `m_${Date.now().toString(36)}`,
           name: cleanName,
-          stage: "Production",
+          stage: machineStage || "Production",
           cavity: Math.max(1, Math.min(16, Number(cavity) || 1)),
           targetPerHour: Math.max(10, Number(targetPerHour) || 150),
         };
@@ -76,7 +131,7 @@ export default function MachineQrSetupModal({
           ? workers.map((w) => (w.id === editingId ? nextItem : w))
           : [...workers, nextItem];
         await onSaveSetup(machines, nextList, moulds);
-      } else {
+      } else if (tab === "moulds") {
         const nextItem: FactoryMould = {
           id: editingId || `d_${Date.now().toString(36)}`,
           name: cleanName,
@@ -87,6 +142,24 @@ export default function MachineQrSetupModal({
           ? moulds.map((d) => (d.id === editingId ? nextItem : d))
           : [...moulds, nextItem];
         await onSaveSetup(machines, workers, nextList);
+      } else {
+        const cav = Math.max(1, Math.min(16, Number(cavity) || 1));
+        const tgt = Math.max(10, Number(targetPerHour) || (cav > 1 ? 180 : 500));
+        const nextStages = editingId
+          ? stages.map((s) =>
+              s.id === editingId ? { ...s, name: cleanName, defaultCavity: cav, defaultTargetPerHour: tgt } : s
+            )
+          : [
+              ...stages,
+              {
+                id: `st_${Date.now().toString(36)}`,
+                name: cleanName,
+                order: stages.length + 1,
+                defaultCavity: cav,
+                defaultTargetPerHour: tgt,
+              },
+            ];
+        await onSaveSetup(machines, workers, moulds, undefined, nextStages);
       }
       resetForm();
     } finally {
@@ -100,18 +173,40 @@ export default function MachineQrSetupModal({
       const m = machines.find((x) => x.id === id);
       if (!m) return;
       setName(m.name);
+      setMachineStage(m.stage || "Production");
       setCavity(String(m.cavity || 1));
       setTargetPerHour(String(m.targetPerHour || 150));
     } else if (tab === "workers") {
       const w = workers.find((x) => x.id === id);
       if (!w) return;
       setName(w.name);
-    } else {
+    } else if (tab === "moulds") {
       const d = moulds.find((x) => x.id === id);
       if (!d) return;
       setName(d.name);
       setCavity(String(d.cavity || 1));
       setTargetPerHour(String(d.targetPerHour || 150));
+    } else {
+      const st = stages.find((x) => x.id === id);
+      if (!st) return;
+      setName(st.name);
+      setCavity(String(st.defaultCavity || (isMouldStage(st.name) ? 3 : 1)));
+      setTargetPerHour(String(st.defaultTargetPerHour || (isMouldStage(st.name) ? 180 : 500)));
+    }
+  };
+
+  const saveStagesOrder = async (next: ProductionStage[]) => {
+    setSaving(true);
+    try {
+      await onSaveSetup(
+        machines,
+        workers,
+        moulds,
+        undefined,
+        next.map((s, idx) => ({ ...s, order: idx + 1 }))
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -205,10 +300,18 @@ export default function MachineQrSetupModal({
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 print:hidden">
             <div>
               <h2 className="text-sm font-black text-slate-900">
-                {tab === "machines" ? "Machine QR Stickers" : tab === "workers" ? "Worker QR Stickers" : "Mould / Die QR Stickers"}
+                {tab === "machines"
+                  ? "Machine QR Stickers"
+                  : tab === "workers"
+                    ? "Worker QR Stickers"
+                    : tab === "moulds"
+                      ? "Mould / Die QR Stickers"
+                      : "Production Stage Pipeline"}
               </h2>
               <p className="text-[11px] font-semibold text-slate-500 print:hidden">
-                Print &amp; stick QR on each machine/worker ID for 5-sec scan
+                {tab === "stages"
+                  ? "Define custom factory workflow steps (e.g. Cutting → Soldering → Packing)"
+                  : "Print & stick QR on each machine/worker ID for 5-sec scan"}
               </p>
             </div>
             <div className="flex items-center gap-1.5 print:hidden">
@@ -232,13 +335,13 @@ export default function MachineQrSetupModal({
           </div>
 
           <div className="px-4 pt-3 flex gap-1.5 print:hidden">
-            {(["machines", "workers", "moulds"] as const).map((t) => (
+            {(["machines", "workers", "moulds", "stages"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => {
                   setTabPref(t);
-                  resetForm();
+                  resetForm(t);
                 }}
                 className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition ${
                   tab === t
@@ -250,7 +353,9 @@ export default function MachineQrSetupModal({
                   ? `Machines (${machines.length})`
                   : t === "workers"
                     ? `Workers (${workers.length})`
-                    : `Moulds (${moulds.length})`}
+                    : t === "moulds"
+                      ? `Moulds (${moulds.length})`
+                      : `Stages (${stages.length})`}
               </button>
             ))}
           </div>
@@ -298,6 +403,32 @@ export default function MachineQrSetupModal({
           </div>
 
           <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2 print:hidden">
+            {tab === "stages" && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">Templates:</span>
+                {STAGE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      saveStagesOrder(
+                        tpl.stages.map((s, idx) => ({
+                          id: `st_${Date.now().toString(36)}_${idx}`,
+                          name: s.name,
+                          order: idx + 1,
+                          defaultCavity: s.cav,
+                          defaultTargetPerHour: s.tgt,
+                        }))
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-extrabold text-blue-700"
+                  >
+                    + {tpl.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <input
               type="text"
               value={name}
@@ -307,35 +438,67 @@ export default function MachineQrSetupModal({
                   ? "Machine Name (e.g. Mold 3 • Double)"
                   : tab === "workers"
                     ? "Worker Name (e.g. Vikash)"
-                    : "Mould / Die No. (e.g. 1254689+65 Micro 2x)"
+                    : tab === "moulds"
+                      ? "Mould / Die No. (e.g. 1254689+65 Micro 2x)"
+                      : "Stage Name (e.g. Cutting, Inner Mould, Packing)"
               }
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:border-blue-500"
             />
-            <div className="flex items-end gap-2">
-              {(tab === "machines" || tab === "moulds") && (
+            <div className="flex flex-wrap items-end gap-2">
+              {tab === "machines" && (
+                <div className="flex-1 min-w-[130px]">
+                  <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Stage</label>
+                  <select
+                    value={machineStage}
+                    onChange={(e) => {
+                      const nextStage = e.target.value;
+                      setMachineStage(nextStage);
+                      if (!editingId) {
+                        const defs = defaultsForStage(nextStage, "machines");
+                        setCavity(defs.cav);
+                        setTargetPerHour(defs.tgt);
+                        if (!name.trim() || name === machineStage) {
+                          setName(nextStage === "Production" ? "" : nextStage);
+                        }
+                      }
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none focus:border-blue-500"
+                  >
+                    <option value="Production">Production (General)</option>
+                    {stages.map((st, idx) => (
+                      <option key={st.id} value={st.name}>
+                        {idx + 1}. {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {(tab === "machines" || tab === "moulds" || tab === "stages") && (
                 <>
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-[80px]">
                     <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Cavity (pcs/shot)</label>
                     <input
                       type="text"
                       inputMode="numeric"
                       value={cavity}
                       onChange={(e) => setCavity(e.target.value.replace(/\D/g, ""))}
-                      placeholder="3"
+                      placeholder="1"
                       className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-blue-500"
                     />
                   </div>
-                  {tab === "machines" && (
-                    <div className="flex-1">
+                  {(tab === "machines" || tab === "stages") && (
+                    <div className="flex-1 min-w-[110px]">
                       <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">
-                        Shots / Hr (= {(Number(cavity) || 1) * (Number(targetPerHour) || 0)} pcs)
+                        {(Number(cavity) || 1) > 1
+                          ? `Shots / Hr (= ${(Number(cavity) || 1) * (Number(targetPerHour) || 0)} pcs)`
+                          : "Target / Hr (pcs)"}
                       </label>
                       <input
                         type="text"
                         inputMode="numeric"
                         value={targetPerHour}
                         onChange={(e) => setTargetPerHour(e.target.value.replace(/\D/g, ""))}
-                        placeholder="180"
+                        placeholder="500"
                         className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-blue-500"
                       />
                     </div>
@@ -350,12 +513,16 @@ export default function MachineQrSetupModal({
                 } ${tab === "workers" && !editingId ? "w-full" : "shrink-0"}`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{editingId ? "Update" : `Add ${tab === "machines" ? "Machine" : tab === "workers" ? "Worker" : "Mould"}`}</span>
+                <span>
+                  {editingId
+                    ? "Update"
+                    : `Add ${tab === "machines" ? "Machine" : tab === "workers" ? "Worker" : tab === "moulds" ? "Mould" : "Stage"}`}
+                </span>
               </button>
               {editingId && (
                 <button
                   type="button"
-                  onClick={resetForm}
+                  onClick={() => resetForm()}
                   className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 shrink-0"
                 >
                   Cancel
@@ -364,8 +531,84 @@ export default function MachineQrSetupModal({
             </div>
           </form>
 
-          <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:p-0 print:grid-cols-2 print:gap-3 print:overflow-visible">
-            {qrItems.length === 0 ? (
+          {tab === "stages" ? (
+            <div className="p-4 overflow-y-auto space-y-2 print:hidden">
+              {stages.length === 0 ? (
+                <p className="text-center py-6 text-xs font-bold text-slate-400">
+                  No stages yet. Tap a Template above or add your own workflow steps.
+                </p>
+              ) : (
+                stages.map((st, idx) => (
+                  <div
+                    key={st.id}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-6 h-6 rounded-lg bg-slate-900 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="text-xs font-bold text-slate-900 truncate">{st.name}</span>
+                      <span className="text-[10px] font-semibold text-slate-500 shrink-0">
+                        {st.defaultCavity || 1}x • {st.defaultTargetPerHour || 500}/hr
+                      </span>
+                      {idx === stages.length - 1 && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold shrink-0">
+                          Final / Dispatch
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={saving || idx === 0}
+                        onClick={() => {
+                          const next = [...stages];
+                          [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                          saveStagesOrder(next);
+                        }}
+                        className="p-1 rounded-lg hover:bg-slate-200 text-slate-600 disabled:opacity-30"
+                        title="Move Up"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving || idx === stages.length - 1}
+                        onClick={() => {
+                          const next = [...stages];
+                          [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                          saveStagesOrder(next);
+                        }}
+                        className="p-1 rounded-lg hover:bg-slate-200 text-slate-600 disabled:opacity-30"
+                        title="Move Down"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditStart(st.id)}
+                        className="p-1 rounded-lg hover:bg-slate-200 text-slate-600"
+                        title="Edit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => saveStagesOrder(stages.filter((s) => s.id !== st.id))}
+                        className="p-1 rounded-lg hover:bg-red-100 text-red-600"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : (
+            <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:p-0 print:grid-cols-2 print:gap-3 print:overflow-visible">
+              {qrItems.length === 0 ? (
               <p className="col-span-full text-center py-6 text-xs font-bold text-slate-400">
                 No {tab} added yet. Add one above to generate QR code.
               </p>
@@ -428,6 +671,7 @@ export default function MachineQrSetupModal({
               ))
             )}
           </div>
+          )}
         </div>
       </div>
     </ModalPortal>

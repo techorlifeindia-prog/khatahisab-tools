@@ -593,7 +593,13 @@ function CableCalculatorInner() {
               onOrdersSynced={(nextOrders) => {
                 nextOrders.forEach((next) => {
                   const prev = productionOrders.find((o) => o.id === next.id);
-                  if (prev && (prev.readyPcs !== next.readyPcs || prev.status !== next.status)) {
+                  if (
+                    prev &&
+                    (prev.readyPcs !== next.readyPcs ||
+                      prev.status !== next.status ||
+                      JSON.stringify(prev.stageProgress) !== JSON.stringify(next.stageProgress) ||
+                      JSON.stringify(prev.stageRejects) !== JSON.stringify(next.stageRejects))
+                  ) {
                     saveProductionOrder(next);
                   }
                 });

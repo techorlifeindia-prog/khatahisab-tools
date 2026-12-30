@@ -295,6 +295,43 @@ export default function ProductionOrdersView({
                   </div>
                 )}
 
+                {((order.stageProgress && Object.keys(order.stageProgress).length > 0) ||
+                  (order.stageRejects && Object.keys(order.stageRejects).length > 0)) && (() => {
+                  const stageKeys = Array.from(
+                    new Set([
+                      ...Object.keys(order.stageProgress || {}),
+                      ...Object.keys(order.stageRejects || {}),
+                    ])
+                  );
+                  const totalRej = Object.values(order.stageRejects || {}).reduce((s, v) => s + v, 0);
+                  return (
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      {stageKeys.map((stName) => {
+                        const stQty = order.stageProgress?.[stName] || 0;
+                        const stRej = order.stageRejects?.[stName] || 0;
+                        return (
+                          <span
+                            key={stName}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                              stQty >= order.qtyPcs
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-blue-50 text-blue-700 border-blue-200"
+                            }`}
+                          >
+                            {stName}: {stQty.toLocaleString("en-IN")}
+                            {stRej > 0 ? ` (${stRej} Rej)` : ""}
+                          </span>
+                        );
+                      })}
+                      {totalRej > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-red-50 text-red-700 border-red-200">
+                          Total Rej: {totalRej.toLocaleString("en-IN")}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Compact Progress + Actions */}
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">

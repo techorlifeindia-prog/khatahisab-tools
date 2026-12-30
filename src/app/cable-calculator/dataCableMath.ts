@@ -34,6 +34,8 @@ export interface ProductionOrder {
   mouldNote?: string;
   qtyPcs: number;
   readyPcs: number;
+  stageProgress?: Record<string, number>;
+  stageRejects?: Record<string, number>;
   dueDate: string;
   note?: string;
   status: ProductionOrderStatus;
