@@ -1,13 +1,14 @@
 // [TL-SUP-F-CM: Supervisor Machine & Worker QR Setup Modal]
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocalPref } from "@/lib/useLocalPref";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowDown, ArrowUp, Camera, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
 import LiveCameraModal from "@/components/LiveCameraModal";
+import type { ErpInventoryItem } from "@/components/ErpStockModal";
 import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker, ProductionStage } from "@/app/api/supervisor-hourly/route";
 
 const isMouldStage = (s: string) => /mold|mould|dai|die/i.test(s);
@@ -79,7 +80,25 @@ export default function MachineQrSetupModal({
   const [targetPerHour, setTargetPerHour] = useState("500");
   const [facePhoto, setFacePhoto] = useState("");
   const [faceCamOpen, setFaceCamOpen] = useState(false);
+  const [erpItems, setErpItems] = useState<ErpInventoryItem[]>([]);
+  const [erpProductId, setErpProductId] = useState("");
+  const [erpConsumePerPc, setErpConsumePerPc] = useState("1");
+  const [erpAction, setErpAction] = useState<"subtract" | "add">("subtract");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || tab !== "stages") return;
+    let cancelled = false;
+    fetch("/api/erp-stock")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { items?: ErpInventoryItem[] } | null) => {
+        if (!cancelled && Array.isArray(d?.items)) setErpItems(d.items);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tab]);
 
   if (!open) return null;
 
@@ -104,6 +123,9 @@ export default function MachineQrSetupModal({
     setCavity(defs.cav);
     setTargetPerHour(defs.tgt);
     setFacePhoto("");
+    setErpProductId("");
+    setErpConsumePerPc("1");
+    setErpAction("subtract");
   };
 
   // [TL-SUP-F-CM-01: Add or Update Machine / Worker / Mould Entry]
@@ -150,9 +172,25 @@ export default function MachineQrSetupModal({
       } else {
         const cav = Math.max(1, Math.min(16, Number(cavity) || 1));
         const tgt = Math.max(10, Number(targetPerHour) || (cav > 1 ? 180 : 500));
+        const selErp = erpItems.find((i) => String(i.id) === erpProductId);
+        const erpFields = selErp
+          ? {
+              erpProductId: selErp.id,
+              erpProductName: selErp.name,
+              erpConsumePerPc: Math.max(0.001, Number(erpConsumePerPc) || 1),
+              erpAction,
+            }
+          : {
+              erpProductId: undefined,
+              erpProductName: undefined,
+              erpConsumePerPc: undefined,
+              erpAction: undefined,
+            };
         const nextStages = editingId
           ? stages.map((s) =>
-              s.id === editingId ? { ...s, name: cleanName, defaultCavity: cav, defaultTargetPerHour: tgt } : s
+              s.id === editingId
+                ? { ...s, name: cleanName, defaultCavity: cav, defaultTargetPerHour: tgt, ...erpFields }
+                : s
             )
           : [
               ...stages,
@@ -162,6 +200,7 @@ export default function MachineQrSetupModal({
                 order: stages.length + 1,
                 defaultCavity: cav,
                 defaultTargetPerHour: tgt,
+                ...erpFields,
               },
             ];
         await onSaveSetup(machines, workers, moulds, undefined, nextStages);
@@ -198,6 +237,9 @@ export default function MachineQrSetupModal({
       setName(st.name);
       setCavity(String(st.defaultCavity || (isMouldStage(st.name) ? 3 : 1)));
       setTargetPerHour(String(st.defaultTargetPerHour || (isMouldStage(st.name) ? 180 : 500)));
+      setErpProductId(st.erpProductId ? String(st.erpProductId) : "");
+      setErpConsumePerPc(st.erpConsumePerPc ? String(st.erpConsumePerPc) : "1");
+      setErpAction(st.erpAction === "add" ? "add" : "subtract");
     }
   };
 
@@ -511,6 +553,43 @@ export default function MachineQrSetupModal({
                   )}
                 </>
               )}
+              {tab === "stages" && erpItems.length > 0 && (
+                <div className="w-full flex flex-wrap items-center gap-1.5 pt-1">
+                  <select
+                    value={erpProductId}
+                    onChange={(e) => setErpProductId(e.target.value)}
+                    className="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-800 outline-none"
+                  >
+                    <option value="">No ERP Stock Auto-Sync</option>
+                    {erpItems.map((it) => (
+                      <option key={it.id} value={it.id}>
+                        ERP: {it.name} ({it.currentStock} {it.unit})
+                      </option>
+                    ))}
+                  </select>
+                  {erpProductId && (
+                    <>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={erpConsumePerPc}
+                        onChange={(e) => setErpConsumePerPc(e.target.value.replace(/[^\d.]/g, ""))}
+                        placeholder="1"
+                        title="Qty per pc"
+                        className="w-16 px-2 py-1.5 rounded-xl border border-indigo-200 text-xs font-bold text-center outline-none"
+                      />
+                      <select
+                        value={erpAction}
+                        onChange={(e) => setErpAction(e.target.value === "add" ? "add" : "subtract")}
+                        className="px-2 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-bold outline-none"
+                      >
+                        <option value="subtract">- Out (Use)</option>
+                        <option value="add">+ In (Ready)</option>
+                      </select>
+                    </>
+                  )}
+                </div>
+              )}
               {tab === "workers" && (
                 <button
                   type="button"
@@ -572,6 +651,12 @@ export default function MachineQrSetupModal({
                       <span className="text-[10px] font-semibold text-slate-500 shrink-0">
                         {st.defaultCavity || 1}x • {st.defaultTargetPerHour || 500}/hr
                       </span>
+                      {st.erpProductName && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold truncate max-w-[130px]">
+                          {st.erpAction === "add" ? "+" : "-"}
+                          {st.erpConsumePerPc || 1} {st.erpProductName}
+                        </span>
+                      )}
                       {idx === stages.length - 1 && (
                         <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold shrink-0">
                           Final / Dispatch

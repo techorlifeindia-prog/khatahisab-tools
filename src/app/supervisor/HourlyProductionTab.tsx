@@ -447,6 +447,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
         logs?: HourlyProductionLog[];
         attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
         orders?: ProductionOrder[];
+        erpSynced?: { productName: string; qty: number; type: "add" | "subtract" };
       };
       if (res.ok) {
         if (Array.isArray(data.machines)) setMachines(data.machines);
@@ -465,7 +466,10 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
         setProofImage("");
         setOcrStatus("");
         setAlarmDue(false);
-        setToastMsg(editingLogId ? "Entry updated!" : "Hourly entry saved!");
+        const erpNote = data.erpSynced
+          ? ` • ERP ${data.erpSynced.type === "add" ? "+" : "-"}${data.erpSynced.qty} ${data.erpSynced.productName}`
+          : "";
+        setToastMsg((editingLogId ? "Entry updated!" : "Hourly entry saved!") + erpNote);
         setEditingLogId(null);
         setFormPref("0");
       }

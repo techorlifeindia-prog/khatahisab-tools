@@ -68,6 +68,10 @@ export interface ProductionStage {
   order: number;
   defaultCavity?: number;
   defaultTargetPerHour?: number;
+  erpProductId?: number;
+  erpProductName?: string;
+  erpConsumePerPc?: number;
+  erpAction?: "subtract" | "add";
 }
 
 export interface WorkerAttendanceEntry {
@@ -94,6 +98,8 @@ interface HourlyDoc {
 interface CableSettingsOrdersDoc {
   userEmail: string;
   productionOrders?: ProductionOrder[];
+  erpUrl?: string;
+  erpApiKey?: string;
   updatedAt?: Date;
 }
 
@@ -307,12 +313,47 @@ export async function POST(request: Request) {
     }
   }
 
+  // [TL-SUP-B-API-02.C: Auto-Sync Raw Material / Finished Stock with KhataHisab ERP]
+  let erpSynced: { productName: string; qty: number; type: "add" | "subtract" } | undefined;
+  const stageObj = logStage ? stages.find((s) => s.name === logStage) : undefined;
+  if (!isEdit && stageObj?.erpProductId && newLog.qtyPcs + newLog.rejectPcs > 0) {
+    try {
+      const settingsCol = client.db().collection<CableSettingsOrdersDoc>("cable_user_settings");
+      const settingsDoc = await settingsCol.findOne({ userEmail: auth.ctx.ownerEmail });
+      const erpUrl = (settingsDoc?.erpUrl || process.env.KHATAHISAB_ERP_URL || "").replace(/\/+$/, "");
+      const erpApiKey = settingsDoc?.erpApiKey || process.env.KHATAHISAB_API_KEY || "";
+      if (erpUrl && erpApiKey) {
+        const action = stageObj.erpAction === "add" ? "add" : "subtract";
+        const baseQty = action === "add" ? newLog.qtyPcs : newLog.qtyPcs + newLog.rejectPcs;
+        const syncQty = Number((baseQty * (stageObj.erpConsumePerPc || 1)).toFixed(3));
+        if (syncQty > 0) {
+          const erpRes = await fetch(`${erpUrl}/api/external/stock-adjustment`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-api-key": erpApiKey },
+            body: JSON.stringify({
+              productId: stageObj.erpProductId,
+              adjustmentType: action,
+              qty: syncQty,
+              reason: `Stage: ${logStage}${newLog.orderLabel ? ` (${newLog.orderLabel})` : ""}`,
+            }),
+          });
+          if (erpRes.ok) {
+            erpSynced = { productName: stageObj.erpProductName || `Item #${stageObj.erpProductId}`, qty: syncQty, type: action };
+          }
+        }
+      }
+    } catch {
+      // Non-blocking: production log still saves even if ERP server is unreachable
+    }
+  }
+
   return NextResponse.json({
     log: newLog,
     machines: nextMachines,
     logs: nextLogs,
     attendanceByDate: nextAttendanceByDate,
     orders: updatedOrders,
+    erpSynced,
   });
 }
 

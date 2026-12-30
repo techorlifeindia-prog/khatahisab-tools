@@ -3,8 +3,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ClipboardList, Clock } from "lucide-react";
+import { ArrowLeft, ClipboardList, Clock, Package } from "lucide-react";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
+import ErpStockModal from "@/components/ErpStockModal";
 import ProductionOrdersView from "@/app/cable-calculator/ProductionOrdersView";
 import SupervisorStaffModal from "@/app/cable-calculator/SupervisorStaffModal";
 import { useCableCalculator } from "@/app/cable-calculator/useCableCalculator";
@@ -20,6 +21,7 @@ export default function OrdersPage() {
   } = useCableCalculator();
   const [showProModal, setShowProModal] = useState(false);
   const [showStaffModal, setShowStaffModal] = useState(false);
+  const [showErpStock, setShowErpStock] = useState(false);
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 space-y-3">
@@ -42,13 +44,23 @@ export default function OrdersPage() {
             </div>
           </div>
         </div>
-        <Link
-          href="/live"
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold"
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Live Machines</span>
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowErpStock(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-extrabold"
+          >
+            <Package className="w-3.5 h-3.5" />
+            <span>ERP Stock</span>
+          </button>
+          <Link
+            href="/live"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold"
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Live</span>
+          </Link>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs">
@@ -73,6 +85,7 @@ export default function OrdersPage() {
         onUpgraded={refreshProStatus}
       />
       {showStaffModal && <SupervisorStaffModal onClose={() => setShowStaffModal(false)} />}
+      <ErpStockModal open={showErpStock} onClose={() => setShowErpStock(false)} />
     </div>
   );
 }
