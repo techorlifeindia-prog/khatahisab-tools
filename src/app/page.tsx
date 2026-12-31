@@ -3,7 +3,7 @@
 import { Image as ImageIcon, Clock, Search, Wand2, QrCode, Rocket, Cable, ClipboardList, Users, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 // [TL-HOME-F-01: Main Tool Hub Homepage]
 function HomeContent() {
@@ -11,6 +11,42 @@ function HomeContent() {
   const searchQuery = searchParams.get("q") || "";
   const sliderRef = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
+  const [liveAlerts, setLiveAlerts] = useState<{ idle: number; due: number }>({ idle: 0, due: 0 });
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAlerts = () => {
+      fetch("/api/supervisor-hourly")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { attendanceByDate?: Record<string, { workerId: string; outTime?: string; assignedMachineId?: string }[]>; logs?: { date: string; workerId: string; hourSlot: string }[] } | null) => {
+          if (cancelled || !d) return;
+          const now = new Date();
+          const today = now.toISOString().slice(0, 10);
+          const curHour = now.getHours();
+          const att = d.attendanceByDate?.[today] || [];
+          const dayLogs = (d.logs || []).filter((l) => l.date === today);
+          const latestByWorker = new Map<string, number>();
+          dayLogs.forEach((l) => {
+            const hr = Number(l.hourSlot.slice(0, 2));
+            if (Number.isFinite(hr)) latestByWorker.set(l.workerId, Math.max(latestByWorker.get(l.workerId) ?? -1, hr));
+          });
+          const idle = att.filter((a) => !a.outTime && !a.assignedMachineId && !latestByWorker.has(a.workerId)).length;
+          const outSet = new Set(att.filter((a) => Boolean(a.outTime)).map((a) => a.workerId));
+          let due = 0;
+          latestByWorker.forEach((lastHr, wId) => {
+            if (!outSet.has(wId) && curHour >= lastHr + 1) due += 1;
+          });
+          setLiveAlerts({ idle, due });
+        })
+        .catch(() => {});
+    };
+    loadAlerts();
+    const id = setInterval(loadAlerts, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -42,7 +78,7 @@ function HomeContent() {
       cardCls: "bg-emerald-50/75 hover:bg-emerald-50 border-emerald-200/80 text-emerald-950",
     },
     {
-      label: "3. Live Machines",
+      label: "3. Live Production",
       sub: "Hourly, Rework & Report",
       href: "/live",
       icon: <Clock className="w-4 h-4 text-white" />,
@@ -141,7 +177,7 @@ function HomeContent() {
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                  Costing • Orders • Live Machines • Biometric Attendance
+                  Costing • Orders • Live Production • Biometric Attendance
                 </p>
               </div>
             </div>
@@ -158,7 +194,19 @@ function HomeContent() {
                   <div className={`w-8 h-8 rounded-xl ${btn.iconBg} flex items-center justify-center shadow-xs`}>
                     {btn.icon}
                   </div>
-                  <ArrowUpRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-90 transition-opacity" />
+                  <div className="flex items-center gap-1">
+                    {btn.href === "/live" && liveAlerts.idle > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black leading-none">
+                        ⚠️ {liveAlerts.idle} Idle
+                      </span>
+                    )}
+                    {btn.href === "/live" && liveAlerts.due > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black leading-none">
+                        ⏰ {liveAlerts.due} Due
+                      </span>
+                    )}
+                    <ArrowUpRight className="w-3.5 h-3.5 opacity-40 group-hover:opacity-90 transition-opacity" />
+                  </div>
                 </div>
                 <div>
                   <div className="text-xs sm:text-sm font-black leading-tight">{btn.label}</div>

@@ -1,11 +1,13 @@
 // [TL-ATTEND-F-PG: Factory Staff Attendance & Face Check-In Page]
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Camera, CheckCircle2, Users, Wrench } from "lucide-react";
+import { Camera, CheckCircle2, Loader2, Users, Wrench } from "lucide-react";
 import LiveCameraModal from "@/components/LiveCameraModal";
 import ModalPortal from "@/components/ModalPortal";
+import { PageBackButton } from "@/components/PageBackButton";
+import { MobileMenu } from "@/components/MobileMenu";
 import type {
   FactoryWorker,
   HourlyProductionLog,
@@ -49,7 +51,28 @@ function minsSince(inTime: string): number {
   return now.getHours() * 60 + now.getMinutes() - (ih * 60 + im);
 }
 
+const ATT_CACHE_KEY = "kh_att_cache_v1";
+const emptySubscribe = () => () => {};
+
+interface AttCachePayload {
+  workers: FactoryWorker[];
+  logs: HourlyProductionLog[];
+  attendanceByDate: Record<string, WorkerAttendanceEntry[]>;
+}
+
+function readAttCache(): AttCachePayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(ATT_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as AttCachePayload) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AttendancePage() {
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const cached = useMemo(() => (hydrated ? readAttCache() : null), [hydrated]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
   const [logs, setLogs] = useState<HourlyProductionLog[]>([]);
   const [attendanceByDate, setAttendanceByDate] = useState<Record<string, WorkerAttendanceEntry[]>>({});
@@ -57,7 +80,6 @@ export default function AttendancePage() {
   const [loading, setLoading] = useState(true);
   const [faceChecking, setFaceChecking] = useState(false);
   const [faceCamOpen, setFaceCamOpen] = useState(false);
-  const [scanMode, setScanMode] = useState<"in" | "out">("in");
   const [toastMsg, setToastMsg] = useState("");
 
   useEffect(() => {
@@ -79,14 +101,16 @@ export default function AttendancePage() {
           } | null
         ) => {
           if (cancelled || !data) return;
-          if (Array.isArray(data.workers)) {
-            setWorkers(data.workers);
-            if (data.workers.some((w) => Boolean(w.facePhoto))) {
-              setFaceCamOpen(true);
-            }
-          }
-          if (Array.isArray(data.logs)) setLogs(data.logs);
-          if (data.attendanceByDate) setAttendanceByDate(data.attendanceByDate);
+          const wList = Array.isArray(data.workers) ? data.workers : [];
+          const lList = Array.isArray(data.logs) ? data.logs : [];
+          const aMap = data.attendanceByDate || {};
+          setWorkers(wList);
+          if (wList.some((w) => Boolean(w.facePhoto))) setFaceCamOpen(true);
+          setLogs(lList);
+          if (data.attendanceByDate) setAttendanceByDate(aMap);
+          try {
+            window.sessionStorage.setItem(ATT_CACHE_KEY, JSON.stringify({ workers: wList, logs: lList, attendanceByDate: aMap }));
+          } catch { /* ignore quota errors */ }
         }
       )
       .finally(() => {
@@ -97,8 +121,12 @@ export default function AttendancePage() {
     };
   }, []);
 
-  const dayAtt = useMemo(() => attendanceByDate[filterDate] || [], [attendanceByDate, filterDate]);
-  const dayLogs = useMemo(() => logs.filter((l) => l.date === filterDate), [logs, filterDate]);
+  const displayWorkers = useMemo(() => (loading && workers.length === 0 && cached ? cached.workers : workers), [loading, workers, cached]);
+  const displayLogs = useMemo(() => (loading && logs.length === 0 && cached ? cached.logs : logs), [loading, logs, cached]);
+  const displayAtt = useMemo(() => (loading && Object.keys(attendanceByDate).length === 0 && cached ? cached.attendanceByDate : attendanceByDate), [loading, attendanceByDate, cached]);
+
+  const dayAtt = useMemo(() => displayAtt[filterDate] || [], [displayAtt, filterDate]);
+  const dayLogs = useMemo(() => displayLogs.filter((l) => l.date === filterDate), [displayLogs, filterDate]);
 
   const saveDayAttendance = async (nextAtt: WorkerAttendanceEntry[]) => {
     setAttendanceByDate((prev) => ({ ...prev, [filterDate]: nextAtt }));
@@ -162,7 +190,7 @@ export default function AttendancePage() {
         setToastMsg(`✓ Already Out: ${wName} (${existing.inTime} → ${existing.outTime})`);
         return;
       }
-      if (scanMode === "out" || minsSince(existing.inTime) >= 240) {
+      if (minsSince(existing.inTime) >= 15) {
         const outT = await markCheckOut(data.matchedWorkerId);
         playBiometricTone([880, 1174, 1568], 0.14, "triangle");
         setToastMsg(`✓ Check-Out: ${wName} (${outT} • ${calcDutyDuration(existing.inTime, outT)})`);
@@ -184,17 +212,11 @@ export default function AttendancePage() {
   ).length;
 
   return (
-    <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 space-y-3">
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-0 pb-24 space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="sticky top-0 z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/"
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700"
-            aria-label="Back to Home"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
+          <PageBackButton href="/" ariaLabel="Back to Home" />
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-white shadow-xs">
               <Users className="w-4 h-4" />
@@ -205,12 +227,15 @@ export default function AttendancePage() {
             </div>
           </div>
         </div>
-        <input
-          type="date"
-          value={filterDate}
-          onChange={(e) => setFilterDate(e.target.value)}
-          className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
-        />
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={filterDate}
+            onChange={(e) => setFilterDate(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+          />
+          <MobileMenu />
+        </div>
       </div>
 
       {toastMsg && (
@@ -231,8 +256,9 @@ export default function AttendancePage() {
       <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-extrabold">
-            <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-              Present: {presentCount}/{workers.length}
+            <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 ${loading ? "animate-pulse" : ""}`}>
+              {loading && <Loader2 className="w-3 h-3 animate-spin" />}
+              Present: {presentCount}/{displayWorkers.length}
             </span>
             {idleCount > 0 && (
               <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
@@ -240,52 +266,40 @@ export default function AttendancePage() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-[11px] font-extrabold">
-              {(["in", "out"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setScanMode(m)}
-                  className={`px-2.5 py-1 rounded-lg transition ${scanMode === m
-                    ? m === "in"
-                      ? "bg-emerald-600 text-white"
-                      : "bg-rose-600 text-white"
-                    : "text-slate-600"
-                    }`}
-                >
-                  {m === "in" ? "In" : "Out"}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={faceChecking || workers.length === 0}
-              onClick={() => setFaceCamOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold disabled:opacity-50"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>{faceChecking ? "Matching..." : scanMode === "out" ? "Face Out" : "Face In"}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={faceChecking || displayWorkers.length === 0}
+            onClick={() => setFaceCamOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold disabled:opacity-50"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>{faceChecking ? "Matching..." : "Face Scan"}</span>
+          </button>
         </div>
 
-        {loading ? (
-          <div className="py-8 text-center text-xs font-bold text-slate-400">Loading staff...</div>
-        ) : workers.length === 0 ? (
+        {loading && displayWorkers.length === 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 animate-pulse">
+                <div className="space-y-1.5 flex-1"><div className="h-3.5 w-28 rounded bg-slate-200" /><div className="h-2.5 w-20 rounded bg-slate-200/80" /></div>
+                <div className="h-6 w-14 rounded-lg bg-slate-200 shrink-0" />
+              </div>
+            ))}
+          </div>
+        ) : displayWorkers.length === 0 ? (
           <div className="py-8 text-center space-y-2">
             <p className="text-xs font-bold text-slate-500">No workers added yet.</p>
             <Link
-              href="/live"
+              href="/settings"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold"
             >
               <Wrench className="w-3.5 h-3.5" />
-              <span>Add Workers in Setup</span>
+              <span>Add Workers in Settings</span>
             </Link>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {workers.map((w) => {
+            {displayWorkers.map((w) => {
               const att = dayAtt.find((a) => a.workerId === w.id);
               const wLog = dayLogs.find((l) => l.workerId === w.id);
               const isWorking = Boolean(wLog || att?.assignedMachineId);
@@ -352,7 +366,7 @@ export default function AttendancePage() {
 
       <LiveCameraModal
         open={faceCamOpen}
-        title={scanMode === "out" ? "Biometric Face Check-Out" : "Biometric Face Check-In"}
+        title="Biometric Face Scan"
         facingMode="user"
         autoCaptureMs={700}
         keepOpen

@@ -8,7 +8,15 @@ import { ArrowDown, ArrowUp, Camera, Download, Pencil, Plus, Printer, Trash2, X 
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
 import LiveCameraModal from "@/components/LiveCameraModal";
-import type { ErpInventoryItem } from "@/components/ErpStockModal";
+interface ErpInventoryItem {
+  id: number;
+  name: string;
+  sku: string;
+  unit: string;
+  currentStock: number;
+  minLevel: number;
+  reorderLevel: number;
+}
 import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker, ProductionStage } from "@/app/api/supervisor-hourly/route";
 
 const isMouldStage = (s: string) => /mold|mould|dai|die/i.test(s);

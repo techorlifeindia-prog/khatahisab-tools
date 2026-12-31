@@ -12,7 +12,7 @@ const NAV_ITEMS = [
   { label: "Costing", href: "/cable-calculator", icon: Cable },
   { label: "Orders", href: "/orders", icon: ClipboardList },
   { label: "Live", href: "/live", icon: Clock },
-  { label: "Staff", href: "/attendance", icon: Users },
+  { label: "Check-In", href: "/attendance", icon: Users },
 ];
 
 export function MobileBottomNav() {

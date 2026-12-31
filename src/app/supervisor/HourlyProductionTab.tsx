@@ -1,7 +1,7 @@
 // [TL-SUP-F-CM: Supervisor Hourly Machine & Worker Log Tab]
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocalPref } from "@/lib/useLocalPref";
 import {
   BarChart3,
@@ -12,10 +12,10 @@ import {
   ChevronDown,
   ChevronRight,
   Eye,
+  Loader2,
   MessageCircle,
   Pencil,
   QrCode,
-  Settings2,
   Sparkles,
   Trash2,
   Wrench,
@@ -56,7 +56,29 @@ interface Props {
   initialWorkerId?: string;
 }
 
+const HOURLY_CACHE_KEY = "kh_sup_hourly_cache_v1";
+const emptySubscribe = () => () => {};
+
+interface HourlyCachePayload {
+  machines: FactoryMachine[];
+  workers: FactoryWorker[];
+  stages: ProductionStage[];
+  logs: HourlyProductionLog[];
+}
+
+function readHourlyCache(): HourlyCachePayload | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(HOURLY_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as HourlyCachePayload) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function HourlyProductionTab({ orders, onOrdersSynced, initialWorkerId }: Props) {
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const cached = useMemo(() => (hydrated ? readHourlyCache() : null), [hydrated]);
   const [machines, setMachines] = useState<FactoryMachine[]>([]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
   const [moulds, setMoulds] = useState<FactoryMould[]>([]);
@@ -139,13 +161,23 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
           const mList = Array.isArray(data.machines) ? data.machines : [];
           const wList = Array.isArray(data.workers) ? data.workers : [];
           const dList = Array.isArray(data.moulds) ? data.moulds : [];
+          const sList = Array.isArray(data.stages) ? data.stages : [];
+          const lList = Array.isArray(data.logs) ? data.logs : [];
           setMachines(mList);
           setWorkers(wList);
           setMoulds(dList);
-          if (Array.isArray(data.stages)) setStages(data.stages);
+          if (Array.isArray(data.stages)) setStages(sList);
           if (data.shift) setShift(data.shift);
           if (data.attendanceByDate) setAttendanceByDate(data.attendanceByDate);
-          setLogs(Array.isArray(data.logs) ? data.logs : []);
+          setLogs(lList);
+          try {
+            window.sessionStorage.setItem(
+              HOURLY_CACHE_KEY,
+              JSON.stringify({ machines: mList, workers: wList, stages: sList, logs: lList })
+            );
+          } catch {
+            // ignore storage quota errors
+          }
           if (mList[0]) {
             setMachineId(mList[0].id);
             if (!initialWorkerId && mList[0].activeWorkerId) setWorkerId(mList[0].activeWorkerId);
@@ -517,7 +549,11 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
     }
   };
 
-  const dayLogs = useMemo(() => logs.filter((l) => l.date === filterDate), [logs, filterDate]);
+  const displayLogs = useMemo(() => (loading && logs.length === 0 && cached ? cached.logs : logs), [loading, logs, cached]);
+  const displayMachines = useMemo(() => (loading && machines.length === 0 && cached ? cached.machines : machines), [loading, machines, cached]);
+  const displayStages = useMemo(() => (loading && stages.length === 0 && cached ? cached.stages : stages), [loading, stages, cached]);
+
+  const dayLogs = useMemo(() => displayLogs.filter((l) => l.date === filterDate), [displayLogs, filterDate]);
   const isEntryOt = (l: HourlyProductionLog) => Boolean(l.isOt) || Number(l.hourSlot.slice(0, 2)) > shift.endHour;
   const totalDayPcs = dayLogs.reduce((s, l) => s + l.qtyPcs, 0);
   const totalDayOtPcs = dayLogs.reduce((s, l) => s + (isEntryOt(l) ? l.qtyPcs : 0), 0);
@@ -556,7 +592,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
     const ready: Record<string, number> = {};
     const consumed: Record<string, number> = {};
     dayLogs.forEach((l) => {
-      const st = l.stage || machines.find((m) => m.id === l.machineId)?.stage;
+      const st = l.stage || displayMachines.find((m) => m.id === l.machineId)?.stage;
       if (!st) return;
       ready[st] = (ready[st] || 0) + l.qtyPcs;
       if (!l.isRework) {
@@ -564,14 +600,14 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
       }
     });
     const stock: Record<string, number> = {};
-    stages.forEach((st, idx) => {
-      const nextSt = stages[idx + 1];
+    displayStages.forEach((st, idx) => {
+      const nextSt = displayStages[idx + 1];
       stock[st.name] = nextSt
         ? Math.max(0, (ready[st.name] || 0) - (consumed[nextSt.name] || 0))
         : ready[st.name] || 0;
     });
     return stock;
-  }, [dayLogs, machines, stages]);
+  }, [dayLogs, displayMachines, displayStages]);
   const reworkPool = useMemo(() => {
     const added = dayLogs.filter((l) => l.rejectType === "rework").reduce((s, l) => s + (l.rejectPcs || 0), 0);
     const handled = dayLogs.filter((l) => l.isRework).reduce((s, l) => s + l.qtyPcs + (l.rejectPcs || 0), 0);
@@ -713,14 +749,6 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
           >
             <QrCode className="w-3 h-3" />
             <span>Scan</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSetupPref("1")}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700"
-          >
-            <Settings2 className="w-3 h-3" />
-            <span>Setup</span>
           </button>
         </div>
       </div>
@@ -1141,7 +1169,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
       {/* Summary & Daily Logs */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2 text-xs font-extrabold">
-          <span className="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 ${loading ? "animate-pulse" : ""}`}>
+            {loading && <Loader2 className="w-3 h-3 animate-spin" />}
             Today: {totalDayPcs.toLocaleString("en-IN")} pcs
           </span>
           {totalDayOtPcs > 0 && (
@@ -1167,7 +1196,7 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
                 : "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
             }`}
           >
-            <span>Reject: {totalDayReject}</span>
+            <span className={loading ? "animate-pulse" : ""}>Reject: {totalDayReject}</span>
             <span className="opacity-40">•</span>
             <Wrench className="w-3 h-3" />
             <span>Rework{reworkPool > 0 ? ` (${reworkPool})` : ""}</span>
@@ -1304,8 +1333,18 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
         </div>
       )}
 
-      {loading ? (
-        <div className="py-6 text-center text-xs font-bold text-slate-400">Loading hourly logs...</div>
+      {loading && workerTotals.length === 0 ? (
+        <div className="space-y-2">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2 animate-pulse">
+              <div className="space-y-1.5 flex-1">
+                <div className="h-3.5 w-36 rounded bg-slate-200" />
+                <div className="h-2.5 w-48 rounded bg-slate-200/80" />
+              </div>
+              <div className="h-5 w-16 rounded-lg bg-slate-200 shrink-0" />
+            </div>
+          ))}
+        </div>
       ) : workerTotals.length === 0 ? (
         <div className="py-6 text-center text-xs font-normal text-slate-400 border border-dashed border-slate-200 rounded-2xl">
           No hourly entries for {filterDate} yet.
@@ -1351,7 +1390,8 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="text-right">
-                      <div className={`text-xs font-black ${tone.text}`}>
+                      <div className={`text-xs font-black ${tone.text} ${loading ? "animate-pulse" : ""}`}>
+                        {loading && <Loader2 className="w-3 h-3 animate-spin inline mr-1 text-blue-500" />}
                         {wg.pcs.toLocaleString("en-IN")}{wg.target > 0 ? `/${wg.target.toLocaleString("en-IN")} (${pct}%)` : " pcs"}
                       </div>
                       {wg.rej > 0 && <div className="text-[10px] font-bold text-red-600">Rej: {wg.rej}</div>}

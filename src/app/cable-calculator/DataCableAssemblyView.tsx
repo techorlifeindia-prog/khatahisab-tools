@@ -1,8 +1,8 @@
 // [TL-DATACABLE-F-CM: Ready Data Cable Assembly Calculator View]
 "use client";
 
-import { useMemo, useState } from "react";
-import { Camera, Check, ClipboardList, Copy, Crown, Pencil, Phone, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Camera, Check, ClipboardList, Copy, Crown, Pencil, Phone, Plus, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 import ActionMenu from "@/components/ActionMenu";
 import CreateOrderModal from "./CreateOrderModal";
 import MouldPhotoModal from "./MouldPhotoModal";
@@ -293,6 +293,32 @@ export default function DataCableAssemblyView({
   const [customerMobileInput, setCustomerMobileInput] = useState("");
   const [isEditingPartyPhone, setIsEditingPartyPhone] = useState(false);
   const [partyPhoneDraft, setPartyPhoneDraft] = useState("");
+  const [erpConfigured, setErpConfigured] = useState(false);
+  const [erpParties, setErpParties] = useState<{ id: number; name: string; mobile?: string }[]>([]);
+
+  // [TL-DATACABLE-F-CM-01: Optional ERP Parties & Item Sync (graceful fallback when ERP disconnected)]
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let cancelled = false;
+    fetch("/api/erp-parties")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { configured?: boolean; parties?: { id: number; name: string; mobile?: string }[] } | null) => {
+        if (cancelled || !data) return;
+        setErpConfigured(Boolean(data.configured));
+        if (Array.isArray(data.parties)) setErpParties(data.parties);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [isLoggedIn]);
+
+  const syncItemToErp = (cableTitle: string, quotedPrice: number, gstRate: number) => {
+    if (!erpConfigured) return;
+    fetch("/api/erp-parties", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: cableTitle, salePrice: quotedPrice, gstRate, unit: "Pcs" }),
+    }).catch(() => {});
+  };
   const [itemNameInput, setItemNameInput] = useState("");
   const [isItemTitleManual, setIsItemTitleManual] = useState(false);
   const [mouldModalItem, setMouldModalItem] = useState<SavedReadyCablePreset | null>(null);
@@ -323,10 +349,13 @@ export default function DataCableAssemblyView({
       visibleSaved.length < 1);
   const customerNames = useMemo(
     () =>
-      Array.from(new Set(visibleSaved.map((p) => p.customerName.trim()).filter(Boolean))).sort(
-        (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })
-      ),
-    [visibleSaved]
+      Array.from(
+        new Set([
+          ...visibleSaved.map((p) => p.customerName.trim()),
+          ...(isPro ? erpParties.map((p) => p.name.trim()) : []),
+        ].filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })),
+    [visibleSaved, isPro, erpParties]
   );
   const partyFilter =
     savedPartyFilter !== "all" && customerNames.includes(savedPartyFilter)
@@ -340,8 +369,11 @@ export default function DataCableAssemblyView({
     );
   }, [visibleSaved, partyFilter]);
   const activePartyMobile = useMemo(
-    () => filteredSaved.find((p) => p.customerMobile?.trim())?.customerMobile?.trim() ?? "",
-    [filteredSaved]
+    () =>
+      filteredSaved.find((p) => p.customerMobile?.trim())?.customerMobile?.trim() ||
+      erpParties.find((p) => p.name.trim().toLowerCase() === partyFilter.toLowerCase())?.mobile?.trim() ||
+      "",
+    [filteredSaved, erpParties, partyFilter]
   );
 
   const activeSaved = visibleSaved.find((p) => p.id === selectedPresetId) ?? null;
@@ -393,19 +425,22 @@ export default function DataCableAssemblyView({
       const wireSpec = formatSpecWithOd(input.wireSpec ?? rawCableLabel, input.outerOd);
       const color = (input.color || "Red").trim();
       const id = `dc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const title = effectiveItemTitle.trim() || autoItemTitle;
+      const quoted = Number(result.sellingPricePerPiece.toFixed(2));
       onSavePreset({
         id,
         customerName: partyFilter,
         ...(activePartyMobile ? { customerMobile: activePartyMobile } : {}),
-        cableTitle: effectiveItemTitle.trim() || autoItemTitle,
+        cableTitle: title,
         wireSpec,
         color,
-        quotedPrice: Number(result.sellingPricePerPiece.toFixed(2)),
+        quotedPrice: quoted,
         costPrice: Number(result.totalCostPerPiece.toFixed(2)),
         specSummary: `${wireSpec} • ${input.cuttingLengthMm}mm • ${color} • ${sideALabel}→${sideBLabel}`,
         input: { ...input },
         updatedAt: new Date().toISOString(),
       });
+      syncItemToErp(title, quoted, Number(input.gstPct ?? 18));
       editSessionStore.write("");
       return;
     }
@@ -857,7 +892,7 @@ export default function DataCableAssemblyView({
                     )}
                   </button>
                   <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 line-clamp-2 lg:line-clamp-none lg:truncate leading-snug">
+                    <div className="text-xs sm:text-sm font-semibold text-slate-900 line-clamp-2 lg:line-clamp-none lg:truncate leading-snug">
                       {item.cableTitle}
                     </div>
                     <div className="hidden lg:block text-[11px] font-semibold text-slate-500 truncate">
@@ -919,6 +954,15 @@ export default function DataCableAssemblyView({
                               icon: <ClipboardList className="w-3.5 h-3.5 text-indigo-600" />,
                               onClick: () =>
                                 setOrderModalCtx({ item, sideALabel: aName, sideBLabel: bName }),
+                            },
+                          ]
+                        : []),
+                      ...(erpConfigured
+                        ? [
+                            {
+                              label: "Sync to ERP",
+                              icon: <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />,
+                              onClick: () => syncItemToErp(item.cableTitle, item.quotedPrice, itemGstPct),
                             },
                           ]
                         : []),
@@ -1475,7 +1519,7 @@ export default function DataCableAssemblyView({
       <div className="h-14 lg:hidden" />
 
       {/* Fixed Bottom KPI Strip on Mobile/App, Top Strip on Desktop */}
-      <div className="fixed bottom-1.5 inset-x-[3px] lg:static lg:order-first lg:inset-x-auto z-30 grid grid-cols-3 rounded-2xl border border-slate-200 bg-white/95 lg:bg-slate-50/70 backdrop-blur-md lg:backdrop-blur-none shadow-[0_-4px_20px_rgba(15,23,42,0.12)] lg:shadow-none divide-x divide-slate-200 overflow-hidden">
+      <div className="lg:order-first grid grid-cols-3 rounded-2xl border border-slate-200 bg-slate-50/70 divide-x divide-slate-200 overflow-hidden">
         <div className="px-2.5 sm:px-3 py-2 flex flex-col justify-center">
           <div className="text-[10px] font-extrabold text-slate-500 uppercase truncate">1 Ready Piece</div>
           <div className="text-base sm:text-xl font-black text-amber-600 leading-tight">

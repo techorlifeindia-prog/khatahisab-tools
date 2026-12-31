@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
-  ArrowLeft,
   Cable,
   Copy,
   Check,
@@ -26,6 +25,8 @@ import {
 } from "lucide-react";
 import { ShareButton } from "@/components/ShareButton";
 import ActionMenu from "@/components/ActionMenu";
+import { PageBackButton } from "@/components/PageBackButton";
+import { MobileMenu } from "@/components/MobileMenu";
 import ProUpgradeModal from "@/components/ProUpgradeModal";
 import DataCableAssemblyView from "./DataCableAssemblyView";
 import SupervisorStaffModal from "./SupervisorStaffModal";
@@ -97,8 +98,12 @@ function CompactInput({ label, value, onChange, onEmpty, placeholder, min = 0, u
   const displayValue = value === null ? "" : String(Number.isFinite(value) ? value : 0);
 
   return (
-    <div>
-      {label && <label className="block text-[11px] font-bold text-slate-500 mb-0.5 truncate">{label}</label>}
+    <div className={label ? "relative pt-1.5" : ""}>
+      {label && (
+        <span className="absolute top-0 left-2.5 px-1 bg-white rounded text-[10px] font-semibold text-slate-500 leading-none z-10 truncate max-w-[85%]">
+          {label}
+        </span>
+      )}
       <div className="relative">
         <input
           type="text"
@@ -136,7 +141,7 @@ function CompactInput({ label, value, onChange, onEmpty, placeholder, min = 0, u
               onChange(Math.max(min, parsed));
             }
           }}
-          className={`w-full px-2.5 py-1.5 bg-white border border-slate-200/90 rounded-lg text-sm font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all ${
+          className={`w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all ${
             unit ? "pr-8" : ""
           }`}
         />
@@ -441,47 +446,44 @@ function CableCalculatorInner() {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-0 pb-8">
-      <div className="sm:bg-white sm:rounded-[24px] sm:border sm:border-slate-200/90 sm:shadow-[0_10px_35px_rgb(15,23,42,0.06)] sm:relative sm:overflow-x-clip sm:mt-0.5">
-        <div className="hidden sm:block absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 via-blue-600 to-emerald-500" />
-
-        <div className="sm:p-3.5 lg:p-4 space-y-2.5">
-          {/* [TL-CABLE-F-PG-02: Native Top App Bar] */}
-          <div className="sticky top-0 z-30 -mx-[3px] px-2.5 py-2 bg-white/95 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-2 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pb-2 sm:bg-transparent sm:backdrop-blur-none">
-            <div className="flex items-center gap-2 min-w-0">
-              <Link
-                href="/"
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors shrink-0"
-                title="All Tools"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-sm shadow-amber-500/20 shrink-0">
-                <Cable className="w-4 h-4" />
-              </div>
-              <h1 className="text-base sm:text-xl font-black text-slate-900 truncate">
-                Cable &amp; Wire Calculator
-              </h1>
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-0 pb-24 space-y-3">
+      {/* [TL-CABLE-F-PG-02: Native Top App Bar — unified with Live/Orders] */}
+      <div className="sticky top-0 z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <PageBackButton href="/" ariaLabel="Back to Home" />
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <Cable className="w-4 h-4" />
             </div>
+            <div className="min-w-0">
+              <h1 className="text-base font-black text-slate-900 leading-tight truncate">
+                Cable Costing
+              </h1>
+              <p className="text-[11px] font-semibold text-slate-500 truncate">
+                Raw Wire &amp; Data Cable
+              </p>
+            </div>
+          </div>
+        </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              {workspaceTab === "raw" ? (
-                <>
-                  <button
-                    onClick={handleCopySummary}
-                    className={`inline-flex items-center gap-1 px-2.5 py-2 text-xs font-bold rounded-xl transition-all active:scale-95 ${
-                      copiedSummary
-                        ? "bg-emerald-600 text-white"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                    }`}
-                    title="Copy ₹ Report"
-                  >
-                    {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedSummary ? "Copied" : "Copy"}</span>
-                  </button>
-                  <ActionMenu
-                    ariaLabel="Calculator actions"
-                    items={[
+        <div className="flex items-center gap-1.5 shrink-0">
+          {workspaceTab === "raw" ? (
+            <>
+              <button
+                onClick={handleCopySummary}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-extrabold rounded-xl transition-all active:scale-95 ${
+                  copiedSummary
+                    ? "bg-emerald-600 text-white"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                }`}
+                title="Copy ₹ Report"
+              >
+                {copiedSummary ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedSummary ? "Copied" : "Copy"}</span>
+              </button>
+              <ActionMenu
+                ariaLabel="Calculator actions"
+                items={[
                       {
                         label: "Reset",
                         icon: <RotateCcw className="w-3.5 h-3.5" />,
@@ -511,15 +513,16 @@ function CableCalculatorInner() {
                   text="Calculate ready data cable per-piece cost, moulding, connectors & packing."
                 />
               )}
+              <MobileMenu />
             </div>
           </div>
-
+          <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-2.5">
           {/* [TL-CABLE-F-PG-02B: 2-Mode Switcher — Raw Wire vs Ready Data Cable] */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
             <button
               type="button"
               onClick={() => switchWorkspaceTab("raw")}
-              className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-black transition-all truncate ${
+              className={`py-1.5 px-2 rounded-xl text-xs font-black transition-all truncate ${
                 workspaceTab === "raw"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -530,7 +533,7 @@ function CableCalculatorInner() {
             <button
               type="button"
               onClick={() => switchWorkspaceTab("ready")}
-              className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-black transition-all truncate ${
+              className={`py-1.5 px-2 rounded-xl text-xs font-black transition-all truncate ${
                 workspaceTab === "ready"
                   ? "bg-slate-900 text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -587,7 +590,7 @@ function CableCalculatorInner() {
                   if (e.target.value !== "__custom__") applyPreset(e.target.value);
                 }}
                 aria-label="Select Cable Preset"
-                className={`flex-1 min-w-0 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold truncate focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition-all ${
+                className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-xl border text-xs font-bold truncate focus:outline-none focus:ring-2 focus:ring-amber-500/30 transition-all ${
                   activePresetId
                     ? "bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100/70"
                     : "bg-amber-50/70 text-amber-900 border-amber-300"
@@ -719,7 +722,7 @@ function CableCalculatorInner() {
           </div>
 
           {/* [TL-CABLE-F-PG-04: Digital Split Summary Strip — Fixed bottom on mobile, top on desktop] */}
-          <div className="fixed bottom-1.5 inset-x-[3px] lg:static lg:inset-x-auto z-30 grid grid-cols-2 divide-x divide-slate-200/80 rounded-2xl border border-slate-200 bg-white/95 lg:bg-gradient-to-r lg:from-amber-50/45 lg:via-white lg:to-blue-50/45 backdrop-blur-md lg:backdrop-blur-none shadow-[0_-4px_20px_rgba(15,23,42,0.12)] lg:shadow-xs">
+          <div className="grid grid-cols-2 divide-x divide-slate-200/80 rounded-2xl border border-slate-200 bg-gradient-to-r from-amber-50/45 via-white to-blue-50/45 shadow-xs">
             {summaryStats.map((item, idx) => (
               <div key={item.label} className="px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -854,15 +857,17 @@ function CableCalculatorInner() {
                 <div className={`grid gap-1.5 pt-2 border-t border-slate-100 ${spec.isMixMode ? "grid-cols-1" : "grid-cols-3"}`}>
                   {!spec.isMixMode && (
                     <>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-0.5">Gauge (SWG)</label>
+                      <div className="relative pt-1.5">
+                        <span className="absolute top-0 left-2.5 px-1 bg-white rounded text-[10px] font-semibold text-slate-500 leading-none z-10">
+                          Gauge (SWG)
+                        </span>
                         <select
                           value={result.nearestSwg?.swg ?? "custom"}
                           onChange={(e) => {
                             const match = SWG_TABLE.find((s) => s.swg === parseInt(e.target.value, 10));
                             if (match) updateField("wireDiameterMm", match.mm);
                           }}
-                          className="w-full px-2 py-1.5 bg-white border border-slate-200/90 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/25"
                         >
                           <option value="custom">Custom</option>
                           {SWG_TABLE.map((s) => (
@@ -1343,7 +1348,6 @@ function CableCalculatorInner() {
           <div className="h-14 lg:hidden" />
             </>
           )}
-        </div>
       </div>
 
       <ProUpgradeModal

@@ -2,14 +2,14 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Menu, X } from "lucide-react";
+import { BarChart3, Home, Menu, Package, Settings2, Users, X } from "lucide-react";
 import Link from "next/link";
 
-const FACTORY_LINKS = [
-  { label: "1. Cable Costing", href: "/cable-calculator" },
-  { label: "2. Production Orders", href: "/orders" },
-  { label: "3. Live Machines", href: "/live" },
-  { label: "4. Staff Attendance", href: "/attendance" },
+const CONTROL_LINKS = [
+  { label: "1. ERP Stock", sub: "Live Qty & Reorder", href: "/erp-stock", icon: Package, tone: "bg-indigo-50/80 border-indigo-200/70 text-indigo-900", iconCls: "text-indigo-600" },
+  { label: "2. ERP Parties", sub: "Party Rates & Quote", href: "/erp-parties", icon: Users, tone: "bg-emerald-50/80 border-emerald-200/70 text-emerald-900", iconCls: "text-emerald-600" },
+  { label: "3. Report", sub: "Daily Live Output", href: "/live", icon: BarChart3, tone: "bg-blue-50/80 border-blue-200/70 text-blue-900", iconCls: "text-blue-600" },
+  { label: "4. Settings", sub: "Staff & ERP Setup", href: "/settings", icon: Settings2, tone: "bg-slate-50 border-slate-200 text-slate-900", iconCls: "text-slate-600" },
 ];
 
 const UTILITY_LINKS = [
@@ -53,22 +53,39 @@ export function MobileMenu() {
       </button>
 
       {isOpen && (
-        <div className="fixed top-12 inset-x-2 rounded-2xl bg-white/90 backdrop-blur-2xl border border-white/90 shadow-xl p-3.5 space-y-3 z-50">
+        <div className="fixed top-12 inset-x-2 rounded-2xl bg-white border border-slate-200 shadow-2xl p-3.5 space-y-3 z-50">
           <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
-              Factory Suite
+            <div className="flex items-center justify-between mb-1.5 px-1">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                ERP &amp; Factory Controls
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Link href="/" onClick={() => setIsOpen(false)} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-extrabold text-slate-700">
+                  <Home className="w-3 h-3" /> Home
+                </Link>
+                <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Menu" className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {FACTORY_LINKS.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  onClick={() => setIsOpen(false)}
-                  className="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-800"
-                >
-                  {l.label}
-                </Link>
-              ))}
+              {CONTROL_LINKS.map((l) => {
+                const Icon = l.icon;
+                return (
+                  <Link
+                    key={l.label}
+                    href={l.href}
+                    onClick={() => setIsOpen(false)}
+                    className={`px-2.5 py-2 rounded-xl border flex items-center gap-2 transition hover:brightness-95 ${l.tone}`}
+                  >
+                    <Icon className={`w-4 h-4 shrink-0 ${l.iconCls}`} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold leading-tight truncate">{l.label}</div>
+                      <div className="text-[10px] font-semibold opacity-70 truncate">{l.sub}</div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
 
