@@ -20,6 +20,17 @@ export interface FactoryWorker {
   name: string;
   primaryRole: string;
   facePhoto?: string;
+  salaryType?: "monthly" | "daily" | "piece";
+  salaryRate?: number;
+  otRatePerHour?: number;
+}
+
+export interface WorkerAdvanceEntry {
+  id: string;
+  workerId: string;
+  date: string;
+  amount: number;
+  note?: string;
 }
 
 export interface FactoryMould {
@@ -91,6 +102,8 @@ interface HourlyDoc {
   stages?: ProductionStage[];
   shift?: FactoryShift;
   attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
+  advances?: WorkerAdvanceEntry[];
+  manualDaysByMonth?: Record<string, Record<string, number>>;
   logs: HourlyProductionLog[];
   updatedAt: Date;
 }
@@ -130,6 +143,8 @@ export async function GET() {
     stages: Array.isArray(doc?.stages) ? doc.stages : [],
     shift: doc?.shift || DEFAULT_SHIFT,
     attendanceByDate: doc?.attendanceByDate || {},
+    advances: Array.isArray(doc?.advances) ? doc.advances : [],
+    manualDaysByMonth: doc?.manualDaysByMonth || {},
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
     ownerEmail: auth.ctx.ownerEmail,
   });
@@ -373,6 +388,9 @@ export async function PATCH(request: Request) {
     shift?: FactoryShift;
     attendanceDate?: string;
     attendance?: WorkerAttendanceEntry[];
+    advances?: WorkerAdvanceEntry[];
+    manualDaysMonth?: string;
+    manualDays?: Record<string, number>;
   };
   const client = await getMongoClient();
   const col = client.db().collection<HourlyDoc>(COLLECTION);
@@ -403,14 +421,23 @@ export async function PATCH(request: Request) {
     body.attendanceDate && Array.isArray(body.attendance)
       ? { ...(existing?.attendanceByDate || {}), [body.attendanceDate]: body.attendance.slice(0, 60) }
       : existing?.attendanceByDate || {};
+  const advances = Array.isArray(body.advances)
+    ? body.advances.slice(0, 300)
+    : Array.isArray(existing?.advances)
+      ? existing.advances
+      : [];
+  const manualDaysByMonth =
+    body.manualDaysMonth && body.manualDays && typeof body.manualDays === "object"
+      ? { ...(existing?.manualDaysByMonth || {}), [body.manualDaysMonth]: body.manualDays }
+      : existing?.manualDaysByMonth || {};
 
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
-    { $set: { machines, workers, moulds, stages, shift, attendanceByDate, logs: existing?.logs || [], updatedAt: new Date() } },
+    { $set: { machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth, logs: existing?.logs || [], updatedAt: new Date() } },
     { upsert: true }
   );
 
-  return NextResponse.json({ machines, workers, moulds, stages, shift, attendanceByDate });
+  return NextResponse.json({ machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth });
 }
 
 // [TL-SUP-B-API-04: DELETE Hourly Log Entry]

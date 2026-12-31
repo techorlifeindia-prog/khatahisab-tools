@@ -120,6 +120,7 @@ export default function RootLayout({
                       { label: "Orders", href: "/orders" },
                       { label: "Live", href: "/live" },
                       { label: "Attendance", href: "/attendance" },
+                      { label: "Salary", href: "/salary" },
                       { label: "Stock", href: "/erp-stock" },
                       { label: "Parties", href: "/erp-parties" },
                       { label: "Settings", href: "/settings" },

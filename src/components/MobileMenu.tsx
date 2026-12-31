@@ -2,14 +2,15 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { BarChart3, Home, Menu, Package, Settings2, Users, X } from "lucide-react";
+import { BarChart3, Home, IndianRupee, Menu, Package, Settings2, Users, X } from "lucide-react";
 import Link from "next/link";
 
 const CONTROL_LINKS = [
   { label: "1. ERP Stock", sub: "Live Qty & Reorder", href: "/erp-stock", icon: Package, tone: "bg-indigo-50/80 border-indigo-200/70 text-indigo-900", iconCls: "text-indigo-600" },
   { label: "2. ERP Parties", sub: "Party Rates & Quote", href: "/erp-parties", icon: Users, tone: "bg-emerald-50/80 border-emerald-200/70 text-emerald-900", iconCls: "text-emerald-600" },
-  { label: "3. Report", sub: "Daily Live Output", href: "/live", icon: BarChart3, tone: "bg-blue-50/80 border-blue-200/70 text-blue-900", iconCls: "text-blue-600" },
+  { label: "3. Salary", sub: "Pay, OT & Advance", href: "/salary", icon: IndianRupee, tone: "bg-amber-50/80 border-amber-200/70 text-amber-900", iconCls: "text-amber-600" },
   { label: "4. Settings", sub: "Staff & ERP Setup", href: "/settings", icon: Settings2, tone: "bg-slate-50 border-slate-200 text-slate-900", iconCls: "text-slate-600" },
+  { label: "5. Report", sub: "Daily Live Output", href: "/live", icon: BarChart3, tone: "bg-blue-50/80 border-blue-200/70 text-blue-900", iconCls: "text-blue-600" },
 ];
 
 const UTILITY_LINKS = [

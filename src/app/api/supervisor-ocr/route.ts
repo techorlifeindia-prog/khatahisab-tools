@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "GEMINI_API_KEY not configured" }, { status: 500 });
   }
 
-  const body = (await request.json()) as { imageBase64?: string };
+  const body = (await request.json()) as { imageBase64?: string; mode?: "counter" | "register"; workerNames?: string[] };
   if (!body.imageBase64 || typeof body.imageBase64 !== "string") {
     return NextResponse.json({ error: "imageBase64 required" }, { status: 400 });
   }
@@ -21,6 +21,33 @@ export async function POST(request: Request) {
   const match = body.imageBase64.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/jpeg";
   const data = match ? match[2] : body.imageBase64;
+
+  if (body.mode === "register") {
+    const namesHint = Array.isArray(body.workerNames) && body.workerNames.length > 0 ? body.workerNames.join(", ") : "none";
+    const regPrompt = [
+      "You are reading a factory monthly attendance register photo (handwritten or printed).",
+      `Known workers: ${namesHint}`,
+      "For each worker row, count total present days (P / ✓ / 1 = 1 day, H / ½ = 0.5 day, A / × / 0 = 0, or read the Total column if present).",
+      'Reply strictly in JSON: {"entries": [{"name": "Vikash", "days": 26}]}',
+    ].join("\n");
+    for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent([regPrompt, { inlineData: { mimeType, data } }]);
+        const jsonMatch = result.response.text().trim().match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]) as { entries?: { name?: string; days?: number }[] };
+          const entries = Array.isArray(parsed.entries)
+            ? parsed.entries.filter((e) => typeof e.name === "string" && typeof e.days === "number" && Number.isFinite(e.days))
+            : [];
+          return NextResponse.json({ entries });
+        }
+      } catch {
+        // Try next fallback model
+      }
+    }
+    return NextResponse.json({ entries: [], error: "Could not read register" });
+  }
 
   const prompt = [
     "You are reading a factory injection molding machine display (such as a Porcheson PLC 'Product' screen or a single digital shot counter).",
