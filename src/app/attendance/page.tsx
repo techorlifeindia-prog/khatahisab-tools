@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Camera, CheckCircle2, Loader2, Users, Wrench } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Camera, CheckCircle2, Loader2, Plus, Users, Wrench } from "lucide-react";
 import LiveCameraModal from "@/components/LiveCameraModal";
 import ModalPortal from "@/components/ModalPortal";
 import { PageBackButton } from "@/components/PageBackButton";
@@ -71,6 +72,7 @@ function readAttCache(): AttCachePayload | null {
 }
 
 export default function AttendancePage() {
+  const router = useRouter();
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const cached = useMemo(() => (hydrated ? readAttCache() : null), [hydrated]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
@@ -266,15 +268,28 @@ export default function AttendancePage() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            disabled={faceChecking || displayWorkers.length === 0}
-            onClick={() => setFaceCamOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold disabled:opacity-50"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>{faceChecking ? "Matching..." : "Face Scan"}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                try { window.localStorage.setItem("kh_sup_setup_tab", "workers"); } catch { /* ignore */ }
+                router.push("/settings?setup=1");
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Worker</span>
+            </button>
+            <button
+              type="button"
+              disabled={faceChecking || displayWorkers.length === 0}
+              onClick={() => setFaceCamOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold disabled:opacity-50"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>{faceChecking ? "Matching..." : "Face Scan"}</span>
+            </button>
+          </div>
         </div>
 
         {loading && displayWorkers.length === 0 ? (

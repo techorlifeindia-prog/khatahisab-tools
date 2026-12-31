@@ -1,8 +1,8 @@
 // [TL-SET-F-PG: Factory & Account Settings Page]
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Crown, Package, Settings2, Users, Wrench } from "lucide-react";
 import { PageBackButton } from "@/components/PageBackButton";
@@ -13,12 +13,13 @@ import MachineQrSetupModal from "@/app/supervisor/MachineQrSetupModal";
 import { useCableCalculator } from "@/app/cable-calculator/useCableCalculator";
 import type { FactoryMachine, FactoryMould, FactoryShift, FactoryWorker, ProductionStage } from "@/app/api/supervisor-hourly/route";
 
-export default function SettingsPage() {
+function SettingsInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isLoggedIn, isPro, refreshProStatus } = useCableCalculator();
   const [showStaffModal, setShowStaffModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
-  const [showSetupModal, setShowSetupModal] = useState(false);
+  const [showSetupModal, setShowSetupModal] = useState(() => searchParams.get("setup") === "1");
   const [machines, setMachines] = useState<FactoryMachine[]>([]);
   const [workers, setWorkers] = useState<FactoryWorker[]>([]);
   const [moulds, setMoulds] = useState<FactoryMould[]>([]);
@@ -154,5 +155,13 @@ export default function SettingsPage() {
         onClose={() => setShowSetupModal(false)}
       />
     </div>
+  );
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<div className="py-12 text-center text-sm font-semibold text-slate-400">Loading Settings...</div>}>
+      <SettingsInner />
+    </Suspense>
   );
 }
