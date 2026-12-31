@@ -255,7 +255,7 @@ export default function AttendancePage() {
       )}
 
       {/* Action Bar + KPIs */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-extrabold">
             <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 ${loading ? "animate-pulse" : ""}`}>
