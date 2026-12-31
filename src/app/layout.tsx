@@ -120,6 +120,9 @@ export default function RootLayout({
                       { label: "Orders", href: "/orders" },
                       { label: "Live", href: "/live" },
                       { label: "Attendance", href: "/attendance" },
+                      { label: "Stock", href: "/erp-stock" },
+                      { label: "Parties", href: "/erp-parties" },
+                      { label: "Settings", href: "/settings" },
                     ].map((item) => (
                       <Link
                         key={item.href}
@@ -139,7 +142,7 @@ export default function RootLayout({
           </RouteHideOnPaths>
 
           {/* Main Content Area (no z-index stacking context so tool modals stay above Footer) */}
-          <div className="flex-1 w-full px-[3px] pt-0 pb-2 md:py-2 relative flex gap-[3px] md:gap-1.5 lg:gap-2">
+          <div className="flex-1 w-full px-[2px] pt-0 pb-2 md:py-2 relative flex gap-[2px] md:gap-1.5 lg:gap-2">
             {/* Left Sidebar - Quick Links (hidden on dedicated /supervisor board) */}
             <RouteHideOnPaths paths={["/supervisor"]}>
             <aside className="hidden lg:block lg:w-60 xl:w-64 shrink-0">

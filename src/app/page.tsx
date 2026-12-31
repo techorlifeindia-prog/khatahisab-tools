@@ -158,7 +158,7 @@ function HomeContent() {
     <div className="w-full max-w-6xl mx-auto flex flex-col gap-2.5 sm:gap-3 pt-1">
       {/* Main Featured Factory Suite (Glassmorphism Hero) */}
       {(!searchQuery || "cable wire data order live attendance".includes(searchQuery.toLowerCase())) && (
-        <section className="relative overflow-hidden rounded-[24px] border border-white/80 bg-white/65 backdrop-blur-xl p-3.5 sm:p-5 shadow-[0_10px_35px_rgba(15,23,42,0.06)] space-y-3">
+        <section className="relative overflow-hidden rounded-[20px] sm:rounded-[24px] border border-white/80 bg-white/65 backdrop-blur-xl p-1.5 sm:p-5 shadow-[0_10px_35px_rgba(15,23,42,0.06)] space-y-2.5 sm:space-y-3">
           <div className="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-amber-300/20 blur-2xl" />
           <div className="pointer-events-none absolute -bottom-12 -left-12 w-40 h-40 rounded-full bg-blue-300/20 blur-2xl" />
 

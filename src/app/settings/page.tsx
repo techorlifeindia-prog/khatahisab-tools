@@ -56,8 +56,8 @@ function SettingsInner() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-0 pb-8 space-y-3">
-      <div className="sticky top-0 z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
+    <div className="max-w-4xl mx-auto px-0 sm:px-4 pt-0 pb-8 space-y-3">
+      <div className="sticky top-0 z-30 -mx-[2px] sm:mx-0 px-2 sm:px-0 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <PageBackButton onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))} ariaLabel="Back" />
           <div className="flex items-center gap-2 min-w-0">
@@ -73,7 +73,7 @@ function SettingsInner() {
         <MobileMenu />
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-2">
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 sm:p-4 shadow-xs space-y-2">
         <button
           type="button"
           onClick={() => (!isLoggedIn || !isPro ? setShowProModal(true) : setShowStaffModal(true))}

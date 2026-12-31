@@ -214,9 +214,9 @@ export default function AttendancePage() {
   ).length;
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4 pt-0 pb-24 space-y-3">
+    <div className="max-w-4xl mx-auto px-0 sm:px-4 pt-0 pb-24 space-y-3">
       {/* Header */}
-      <div className="sticky top-0 z-30 -mx-3 sm:-mx-4 px-3 sm:px-4 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
+      <div className="sticky top-0 z-30 -mx-[2px] sm:mx-0 px-2 sm:px-0 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <PageBackButton href="/" ariaLabel="Back to Home" />
           <div className="flex items-center gap-2">

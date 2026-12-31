@@ -2,7 +2,7 @@
 
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
-import { User, LogOut, ShieldCheck, ChevronDown } from "lucide-react";
+import { User, LogOut, ShieldCheck, ChevronDown, Settings2 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -85,6 +85,15 @@ export function UserMenu() {
                 {session.user?.email || ""}
               </p>
             </div>
+
+            <Link
+              href="/settings"
+              onClick={() => setIsOpen(false)}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-colors"
+            >
+              <Settings2 className="w-4 h-4 text-slate-500" />
+              <span>Factory Settings</span>
+            </Link>
 
             {/* If user is admin (you can add a role check here if needed), show Admin Dashboard link */}
             <Link
