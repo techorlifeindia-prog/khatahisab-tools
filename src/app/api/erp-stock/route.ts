@@ -47,8 +47,9 @@ export async function GET(request: Request) {
     }
     const data = (await res.json()) as { items?: unknown[] };
     return NextResponse.json({ configured: true, erpUrl, items: data.items || [] });
-  } catch {
-    return NextResponse.json({ configured: true, erpUrl, error: "Could not reach KhataHisab ERP server", items: [] }, { status: 502 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown error";
+    return NextResponse.json({ configured: true, erpUrl, error: `Could not reach ERP (${erpUrl}): ${msg}`, items: [] }, { status: 502 });
   }
 }
 

@@ -41,7 +41,7 @@ export default function ErpStockPage() {
   const [items, setItems] = useState<ErpInventoryItem[]>([]);
   const [configured, setConfigured] = useState(true);
   const [showConfig, setShowConfig] = useState(false);
-  const [erpUrl, setErpUrl] = useState("http://localhost:5000");
+  const [erpUrl, setErpUrl] = useState("https://khatahisab.in");
   const [erpApiKey, setErpApiKey] = useState("");
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
