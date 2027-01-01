@@ -43,7 +43,7 @@ export function ImpersonationBanner() {
   };
 
   return (
-    <div className={`fixed top-1/2 -translate-y-1/2 z-[70] flex items-center gap-1.5 text-white text-[11px] font-bold transition-all ${open ? "left-2 max-w-[calc(100vw-24px)] bg-slate-900/95 backdrop-blur-md pl-2.5 pr-1.5 py-1.5 rounded-2xl border border-white/15 shadow-2xl" : "left-0 bg-slate-900/35 hover:bg-slate-900/80 pl-1 pr-1.5 py-2 rounded-r-xl border border-l-0 border-white/20 shadow-sm"}`}>
+    <div className={`fixed top-1/2 -translate-y-1/2 z-[70] flex items-center gap-1.5 text-white text-[11px] font-bold transition-all ${open ? "left-2 max-w-[calc(100vw-24px)] bg-slate-900/95 backdrop-blur-md pl-2.5 pr-1.5 py-2 rounded-2xl border border-white/15 shadow-2xl" : "left-0 bg-slate-900/35 hover:bg-slate-900/80 pl-1.5 pr-2 py-4 rounded-r-xl border border-l-0 border-white/20 shadow-sm"}`}>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Collapse" : "Show Impersonation Controls"} className="text-amber-400 shrink-0">
         <Eye className="w-3.5 h-3.5" />
       </button>

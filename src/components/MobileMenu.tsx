@@ -60,14 +60,9 @@ export function MobileMenu() {
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                 ERP &amp; Factory Controls
               </span>
-              <div className="flex items-center gap-1.5">
-                <Link href="/" onClick={() => setIsOpen(false)} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-extrabold text-slate-700">
-                  <Home className="w-3 h-3" /> Home
-                </Link>
-                <button type="button" onClick={() => setIsOpen(false)} aria-label="Close Menu" className="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <Link href="/" onClick={() => setIsOpen(false)} className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[10px] font-extrabold text-slate-700">
+                <Home className="w-3 h-3" /> Home
+              </Link>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               {CONTROL_LINKS.map((l) => {
