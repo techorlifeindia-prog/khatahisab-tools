@@ -53,7 +53,7 @@ function minsSince(inTime: string): number {
 }
 
 const ATT_CACHE_KEY = "kh_att_cache_v1";
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 
 interface AttCachePayload {
   workers: FactoryWorker[];
@@ -217,24 +217,24 @@ export default function AttendancePage() {
     <div className="max-w-4xl mx-auto px-0 sm:px-4 pt-0 pb-24 space-y-3">
       {/* Header */}
       <div className="sticky top-0 z-30 -mx-[2px] sm:mx-0 px-2 sm:px-0 py-2.5 bg-slate-50/90 backdrop-blur-md border-b border-slate-200/70 md:static md:mx-0 md:px-0 md:pt-4 md:pb-0 md:bg-transparent md:border-0 md:backdrop-blur-none flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
           <PageBackButton href="/" ariaLabel="Back to Home" />
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-white shadow-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center text-white shadow-xs shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <div>
-              <h1 className="text-base font-black text-slate-900 leading-tight">Staff Attendance</h1>
-              <p className="text-[11px] font-semibold text-slate-500">1-Tap &amp; Face Check-In</p>
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-black text-slate-900 leading-tight truncate">Staff Attendance</h1>
+              <p className="text-[11px] font-semibold text-slate-500 truncate">1-Tap &amp; Face Check-In</p>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           <input
             type="date"
             value={filterDate}
             onChange={(e) => setFilterDate(e.target.value)}
-            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+            className="px-1.5 sm:px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px] sm:text-xs font-bold text-slate-700"
           />
           <MobileMenu />
         </div>

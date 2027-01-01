@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronLeft, ChevronRight, Download, IndianRupee, Loader2, MessageCircle, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Download, IndianRupee, Loader2, MessageCircle, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { PageBackButton } from "@/components/PageBackButton";
 import { MobileMenu } from "@/components/MobileMenu";
 import ActionMenu from "@/components/ActionMenu";
@@ -101,7 +101,7 @@ export default function SalaryPage() {
   const [regStatus, setRegStatus] = useState("");
   const [scanRows, setScanRows] = useState<ScannedRegisterRow[] | null>(null);
   const [scanMonth, setScanMonth] = useState("");
-  const regFileRef = useRef<HTMLInputElement | null>(null);
+  const csvImportRef = useRef<HTMLInputElement | null>(null);
 
   const [rateEditId, setRateEditId] = useState<string | null>(null);
   const [sType, setSType] = useState<"monthly" | "daily" | "piece">("monthly");
@@ -114,7 +114,6 @@ export default function SalaryPage() {
   const [advAmt, setAdvAmt] = useState("");
   const [advNote, setAdvNote] = useState("");
   const [deleteAdvTarget, setDeleteAdvTarget] = useState<WorkerAdvanceEntry | null>(null);
-  const [clearMonthOpen, setClearMonthOpen] = useState(false);
   const [fixed30Basis, setFixed30Basis] = useState(true);
   const [query, setQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "payable" | "zero">("all");
@@ -217,6 +216,35 @@ export default function SalaryPage() {
         return !q || r.w.name.toLowerCase().includes(q);
       });
   }, [rows, filterTab, query]);
+
+  const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const text = await file.text();
+    const parsed = text.split(/\r?\n/).slice(1).map((line) => {
+      const cols = line.split(",").map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"').trim());
+      const name = cols[0] || "";
+      if (!name) return null;
+      const clean = name.toLowerCase();
+      const match = dWorkers.find((wk) => wk.name.trim().toLowerCase() === clean) ||
+        dWorkers.find((wk) => wk.name.trim().toLowerCase().includes(clean) || clean.includes(wk.name.trim().toLowerCase()));
+      return {
+        name,
+        rate: Number(cols[2]) || 0,
+        days: Number(cols[3]) || 0,
+        otHours: Number(cols[5]) || 0,
+        advance: Number(cols[7]) || 0,
+        target: match ? match.id : "__add__",
+      };
+    }).filter((r): r is ScannedRegisterRow => Boolean(r));
+    if (parsed.length === 0) { setRegStatus("No valid rows in CSV"); return; }
+    setScanMonth(month);
+    setScanRows(parsed);
+    setRegStatus(`Loaded ${parsed.length} rows from CSV — review & confirm`);
+  };
+
+  const hasMonthData = Object.keys(dManual[month] || {}).length > 0 || Object.keys(dManualOt[month] || {}).length > 0 || dAdv.some((a) => a.date.startsWith(month));
 
   const exportCsv = () => {
     const hdr = ["Worker", "Type", "Rate", "Days", "Base Pay", "OT Hours", "OT Pay", "Advance", "Net Payable"];
@@ -406,18 +434,21 @@ export default function SalaryPage() {
               <IndianRupee className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-black text-slate-900 leading-tight truncate">Worker Salary</h1>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">Auto Attendance, OT &amp; Advance</p>
+              <h1 className="text-sm sm:text-base font-black text-slate-900 leading-tight truncate">
+                <span className="sm:hidden">Salary</span>
+                <span className="hidden sm:inline">Worker Salary</span>
+              </h1>
+              <p className="text-[11px] font-semibold text-slate-500 truncate">OT &amp; Advance</p>
             </div>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
           <div className="flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Previous Month" className="px-1.5 py-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0">
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} aria-label="Previous Month" className="px-1 py-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0">
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="px-0.5 py-1.5 bg-transparent text-[11px] sm:text-xs font-bold text-slate-700 outline-none w-[124px] sm:w-auto" />
-            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Next Month" className="px-1.5 py-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0">
+            <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="px-0.5 py-1.5 bg-transparent text-[11px] sm:text-xs font-bold text-slate-700 outline-none w-[112px] sm:w-auto" />
+            <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} aria-label="Next Month" className="px-1 py-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors shrink-0">
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -426,31 +457,28 @@ export default function SalaryPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-2 sm:p-4 shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-slate-500">
-            {regStatus || "Auto from Check-In, or scan paper register / edit Days"}
+            {regStatus || "Auto Check-In / Paper Scan"}
           </span>
           <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
             <button type="button" onClick={() => setFixed30Basis((v) => !v)} title="Switch between 30-day fixed (8h/day) and actual calendar days" className={`px-2 py-1 rounded-xl border text-[11px] font-extrabold ${fixed30Basis ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-slate-50 border-slate-200 text-slate-700"}`}>
               {fixed30Basis ? "30d • 8h" : `${daysInMonth}d • ${shiftHours}h`}
             </button>
-            {rows.length > 0 && (
-              <button type="button" onClick={exportCsv} title="Download Salary Sheet CSV" className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-extrabold">
-                <Download className="w-3 h-3" />
-                <span>CSV</span>
-              </button>
-            )}
-            {(Object.keys(dManual[month] || {}).length > 0 || Object.keys(dManualOt[month] || {}).length > 0 || dAdv.some((a) => a.date.startsWith(month))) && (
-              <button type="button" onClick={() => setClearMonthOpen(true)} className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold">
-                <Trash2 className="w-3 h-3" />
-                <span>Clear</span>
-              </button>
-            )}
-            <input ref={regFileRef} type="file" accept="image/*" className="hidden" onChange={handleRegisterPhoto} />
-            <button type="button" disabled={scanningReg || dWorkers.length === 0} onClick={() => regFileRef.current?.click()} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold disabled:opacity-50">
+            <label className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold cursor-pointer ${scanningReg || dWorkers.length === 0 ? "opacity-50 pointer-events-none" : ""}`}>
+              <input type="file" accept="image/*" disabled={scanningReg || dWorkers.length === 0} className="sr-only" onChange={handleRegisterPhoto} />
               {scanningReg ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
               <span>{scanningReg ? "Scanning..." : "Scan Register"}</span>
-            </button>
+            </label>
+            <input ref={csvImportRef} type="file" accept=".csv,text/csv" className="sr-only" onChange={handleCsvImport} />
+            <ActionMenu
+              ariaLabel="Salary Sheet Actions"
+              items={[
+                ...(rows.length > 0 ? [{ label: "Export CSV", icon: <Download className="w-3.5 h-3.5" />, onClick: exportCsv }] : []),
+                { label: "Import CSV", icon: <Upload className="w-3.5 h-3.5" />, onClick: () => csvImportRef.current?.click() },
+                ...(hasMonthData ? [{ label: "Clear Month", icon: <Trash2 className="w-3.5 h-3.5" />, danger: true, confirmText: `Clear all Days, OT & Advances for ${month}?`, onClick: () => void clearMonthData() }] : []),
+              ]}
+            />
           </div>
         </div>
 
@@ -614,17 +642,6 @@ export default function SalaryPage() {
           setDeleteAdvTarget(null);
         }}
         onCancel={() => setDeleteAdvTarget(null)}
-      />
-      <ConfirmDialog
-        open={clearMonthOpen}
-        title={`Clear ${month} Data?`}
-        message={`Remove all manual Days, OT, and Advance entries for ${month}? Worker profiles will remain safe.`}
-        confirmLabel="Clear Month"
-        onConfirm={() => {
-          void clearMonthData();
-          setClearMonthOpen(false);
-        }}
-        onCancel={() => setClearMonthOpen(false)}
       />
 
       {scanRows && (

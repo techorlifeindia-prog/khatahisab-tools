@@ -145,7 +145,7 @@ export default function ErpStockPage() {
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button type="button" onClick={() => setShowConfig((v) => !v)} className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700" title="ERP Connection Settings">
+          <button type="button" onClick={() => setShowConfig((v) => !v)} className={`p-2 rounded-xl transition-colors ${showConfig ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 hover:bg-slate-200 text-slate-700"}`} title="ERP Connection Settings">
             <Settings2 className="w-4 h-4" />
           </button>
           <button type="button" onClick={() => setRefreshTick((t) => t + 1)} className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700" title="Refresh">
@@ -156,7 +156,7 @@ export default function ErpStockPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-2 sm:p-4 shadow-xs space-y-2.5">
-        {(!configured || showConfig) && (
+        {showConfig && (
           <form onSubmit={handleSaveConfig} className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 space-y-2">
             <div className="text-xs font-extrabold text-indigo-900">Connect KhataHisab ERP</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
