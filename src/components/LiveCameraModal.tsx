@@ -75,13 +75,13 @@ export default function LiveCameraModal({
       return g.getImageData(0, 0, 16, 16).data;
     };
     const triggerSnap = (v: HTMLVideoElement) => {
-      const scale = Math.min(1, 320 / Math.max(v.videoWidth, v.videoHeight));
+      const scale = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(v.videoWidth * scale);
       canvas.height = Math.round(v.videoHeight * scale);
       canvas.getContext("2d")?.drawImage(v, 0, 0, canvas.width, canvas.height);
       lastFrameRef.current = sampleTiny(v);
-      onCapture(canvas.toDataURL("image/jpeg", 0.65));
+      onCapture(canvas.toDataURL("image/jpeg", 0.82));
       if (keepOpen) setScanTick((c) => c + 1);
       else onClose();
     };
