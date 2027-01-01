@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Upload, X } from "lucide-react";
+import { Camera, RefreshCw, Upload, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 
 interface Props {
@@ -31,6 +31,7 @@ export default function LiveCameraModal({
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
   const [scanTick, setScanTick] = useState(0);
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +61,7 @@ export default function LiveCameraModal({
       lastFrameRef.current = null;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [open, facingMode]);
+  }, [open, facingMode, retryTick]);
 
   useEffect(() => {
     if (!open || !ready || !autoCaptureMs || busy) return;
@@ -172,9 +173,17 @@ export default function LiveCameraModal({
                 </div>
               )}
               {error && (
-                <div className="px-4 text-center space-y-2">
+                <div className="px-4 text-center space-y-2.5">
                   <Camera className="w-8 h-8 text-amber-400 mx-auto opacity-80" />
                   <p className="text-xs font-bold text-amber-300">{error}</p>
+                  <button
+                    type="button"
+                    onClick={() => { setError(""); setRetryTick((t) => t + 1); }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Allow / Retry Camera</span>
+                  </button>
                 </div>
               )}
             </div>
