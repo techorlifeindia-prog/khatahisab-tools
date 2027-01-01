@@ -724,8 +724,12 @@ export default function HourlyProductionTab({ orders, onOrdersSynced, initialWor
             className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-700"
             aria-label="Alarm interval"
           >
+            <option value={30}>30m</option>
             <option value={60}>1h</option>
             <option value={120}>2h</option>
+            <option value={240}>4h</option>
+            <option value={480}>8h</option>
+            <option value={720}>12h</option>
           </select>
         </div>
 

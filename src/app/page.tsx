@@ -170,14 +170,15 @@ function HomeContent() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h2 className="text-sm sm:text-lg font-black text-slate-900 leading-tight">
-                    KhataHisab Factory Suite
+                    <span className="sm:hidden">Factory Suite</span>
+                    <span className="hidden sm:inline">KhataHisab Factory Suite</span>
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100/90 text-amber-800 border border-amber-200">
+                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100/90 text-amber-800 border border-amber-200 shrink-0">
                     Pro Workspace
                   </span>
                 </div>
                 <p className="text-[11px] sm:text-xs font-medium text-slate-600 truncate">
-                  Costing • Orders • Live Production • Biometric Attendance
+                  Costing • Orders • Live • Attendance
                 </p>
               </div>
             </div>
