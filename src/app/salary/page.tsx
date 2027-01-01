@@ -465,8 +465,8 @@ export default function SalaryPage() {
             <button type="button" onClick={() => setFixed30Basis((v) => !v)} title="Switch between 30-day fixed (8h/day) and actual calendar days" className={`px-2 py-1 rounded-xl border text-[11px] font-extrabold ${fixed30Basis ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-slate-50 border-slate-200 text-slate-700"}`}>
               {fixed30Basis ? "30d • 8h" : `${daysInMonth}d • ${shiftHours}h`}
             </button>
-            <label className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold cursor-pointer ${scanningReg || dWorkers.length === 0 ? "opacity-50 pointer-events-none" : ""}`}>
-              <input type="file" accept="image/*" disabled={scanningReg || dWorkers.length === 0} className="sr-only" onChange={handleRegisterPhoto} />
+            <label className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-extrabold cursor-pointer ${scanningReg ? "opacity-50 pointer-events-none" : ""}`}>
+              <input type="file" accept="image/*" disabled={scanningReg} className="sr-only" onChange={handleRegisterPhoto} />
               {scanningReg ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
               <span>{scanningReg ? "Scanning..." : "Scan Register"}</span>
             </label>
@@ -474,7 +474,7 @@ export default function SalaryPage() {
             <ActionMenu
               ariaLabel="Salary Sheet Actions"
               items={[
-                ...(rows.length > 0 ? [{ label: "Export CSV", icon: <Download className="w-3.5 h-3.5" />, onClick: exportCsv }] : []),
+                { label: "Export CSV", icon: <Download className="w-3.5 h-3.5" />, onClick: exportCsv },
                 { label: "Import CSV", icon: <Upload className="w-3.5 h-3.5" />, onClick: () => csvImportRef.current?.click() },
                 ...(hasMonthData ? [{ label: "Clear Month", icon: <Trash2 className="w-3.5 h-3.5" />, danger: true, confirmText: `Clear all Days, OT & Advances for ${month}?`, onClick: () => void clearMonthData() }] : []),
               ]}
