@@ -2,14 +2,28 @@
 
 import { useSession, signIn, signOut } from "next-auth/react";
 import { useState, useRef, useEffect } from "react";
-import { User, LogOut, ShieldCheck, ChevronDown, Settings2 } from "lucide-react";
+import { User, LogOut, ShieldCheck, ChevronDown, Settings2, Crown } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function UserMenu() {
   const { data: session, status } = useSession();
   const [isOpen, setIsOpen] = useState(false);
+  const [proInfo, setProInfo] = useState<{ isPro: boolean; proExpiresAt?: string | null; daysLeft?: number } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    fetch("/api/pro-plan")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { user?: { isPro?: boolean; proExpiresAt?: string | null } } | null) => {
+        if (!d?.user) return;
+        const exp = d.user.proExpiresAt || null;
+        const daysLeft = exp ? Math.max(0, Math.ceil((new Date(exp).getTime() - Date.now()) / 86400000)) : undefined;
+        setProInfo({ isPro: Boolean(d.user.isPro), proExpiresAt: exp, daysLeft });
+      })
+      .catch(() => {});
+  }, [status]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -84,6 +98,18 @@ export function UserMenu() {
               <p className="text-xs text-slate-500 truncate">
                 {session.user?.email || ""}
               </p>
+              {proInfo && (
+                <div className={`mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${proInfo.isPro ? "bg-amber-50 text-amber-800 border-amber-200" : "bg-slate-50 text-slate-600 border-slate-200"}`}>
+                  <Crown className="w-3 h-3 shrink-0" />
+                  <span>
+                    {proInfo.isPro
+                      ? proInfo.proExpiresAt
+                        ? `PRO • Till ${new Date(proInfo.proExpiresAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })} (${proInfo.daysLeft ?? 0}d)`
+                        : "PRO • Active"
+                      : "FREE Plan"}
+                  </span>
+                </div>
+              )}
             </div>
 
             <Link

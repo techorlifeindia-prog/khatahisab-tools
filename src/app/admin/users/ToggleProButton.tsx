@@ -66,9 +66,9 @@ export default function ToggleProButton({
       >
         <Crown className="w-3 h-3" />
         <span>{isPending ? "..." : isPro ? "PRO" : "FREE"}</span>
-        {isPro && expiryLabel && (
-          <span className="text-[10px] font-semibold text-amber-600 hidden sm:inline">
-            • {expiryLabel}
+        {isPro && (
+          <span className="text-[10px] font-semibold text-amber-700">
+            • {expiryLabel || "Lifetime"}
           </span>
         )}
       </button>

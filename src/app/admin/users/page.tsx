@@ -15,6 +15,9 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export const dynamic = "force-dynamic";
 
+const formatClientId = (id: string) =>
+  `KT-${String((parseInt(id.slice(-6), 16) % 900000) + 100000)}`;
+
 export default async function AdminUsersPage({
   searchParams,
 }: {
@@ -63,20 +66,34 @@ export default async function AdminUsersPage({
     revalidatePath("/admin/users");
   }
 
+  const client = await clientPromise;
+  const db = client.db();
+
   // Build MongoDB query
   const query: Record<string, unknown> = {};
   if (search) {
-    query.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { email: { $regex: search, $options: "i" } },
-      { mobile: { $regex: search, $options: "i" } }
+    const clean = search.trim();
+    const orFilters: Record<string, unknown>[] = [
+      { name: { $regex: clean, $options: "i" } },
+      { email: { $regex: clean, $options: "i" } },
+      { mobile: { $regex: clean, $options: "i" } },
     ];
+    if (/^kt-?\d{3,6}$/i.test(clean)) {
+      const codePart = clean.toUpperCase().replace(/^KT-?/, "");
+      const allIds = await db.collection("users").find({}, { projection: { _id: 1 } }).toArray();
+      const matchedIds = allIds.map((u) => u._id).filter((id) => formatClientId(id.toString()).includes(codePart));
+      if (matchedIds.length > 0) orFilters.push({ _id: { $in: matchedIds } });
+    } else if (/^[a-f0-9]{4,24}$/i.test(clean.replace(/^#/, ""))) {
+      const hex = clean.replace(/^#/, "");
+      if (ObjectId.isValid(hex) && hex.length === 24) {
+        orFilters.push({ _id: new ObjectId(hex) });
+      } else {
+        orFilters.push({ $expr: { $regexMatch: { input: { $toString: "$_id" }, regex: hex, options: "i" } } });
+      }
+    }
+    query.$or = orFilters;
   }
 
-  // Fetch users from MongoDB
-  const client = await clientPromise;
-  const db = client.db();
-  
   const totalUsers = await db.collection("users").countDocuments(query);
   const totalPages = Math.ceil(totalUsers / limit);
   
@@ -120,7 +137,9 @@ export default async function AdminUsersPage({
                     <img src={user.image || "/logo.svg"} alt={user.name || "User"} className="w-9 h-9 rounded-full bg-slate-100 object-cover border border-slate-200 shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-slate-900 truncate">{user.name || "Unknown"}</div>
-                      <div className="text-[11px] font-mono text-slate-400">ID: {user._id.toString().substring(0, 8)}...</div>
+                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold tracking-wide" title={user._id.toString()}>
+                        {formatClientId(user._id.toString())}
+                      </span>
                     </div>
                   </div>
                   {!isAdmin && (
@@ -184,8 +203,8 @@ export default async function AdminUsersPage({
                         />
                         <div>
                           <span className="font-medium text-slate-900 block">{user.name || "Unknown"}</span>
-                          <span className="text-xs font-mono text-slate-400" title={user._id.toString()}>
-                            ID: {user._id.toString().substring(0, 8)}...
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold tracking-wide" title={user._id.toString()}>
+                            {formatClientId(user._id.toString())}
                           </span>
                         </div>
                       </div>
