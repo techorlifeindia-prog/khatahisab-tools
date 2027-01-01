@@ -42,12 +42,12 @@ export async function POST(request: Request) {
   const parts: Array<string | { inlineData: { mimeType: string; data: string } }> = [
     "You are a strict factory biometric attendance assistant. Image 1 is the LIVE camera check-in photo.",
     "1) ANTI-SPOOF CHECK: Verify Image 1 is a REAL LIVE PERSON standing in front of the camera — NOT a photo on a phone/monitor screen (look for screen glare, pixels, moire, phone bezels), NOT a printed paper photo, and NOT a static poster. If it is a screen or printed photo, set isLivePerson to false and matchedWorkerId to null.",
-    "2) FACE MATCH: Compare the live person in Image 1 against the registered worker reference photos below and return the matching worker ID only if you are confident it is the exact same person, otherwise null.",
+    "2) STRICT FACE MATCH: Compare the live person in Image 1 against the registered worker reference photos below. Only return matchedWorkerId if you are 100% CERTAIN it is the EXACT SAME person (matching eyes, nose, jawline, hairline). NEVER guess or pick the closest match. If unsure, blurry, or not clearly matching, set matchedWorkerId to null and confidence to 'low'.",
     "LIVE CHECK-IN PHOTO (Image 1):",
     { inlineData: liveImg },
   ];
 
-  registered.slice(0, 20).forEach((w, idx) => {
+  registered.slice(0, 35).forEach((w, idx) => {
     parts.push(`Reference Worker #${idx + 1} -> id: "${w.id}", name: "${w.name}"`);
     parts.push({ inlineData: parseBase64Image(w.facePhoto!) });
   });
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     'Reply strictly in JSON: {"isLivePerson": true, "matchedWorkerId": "worker_id_or_null", "confidence": "high" | "medium" | "low"}'
   );
 
-  for (const modelName of ["gemini-2.0-flash", "gemini-2.5-flash"]) {
+  for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
     try {
       const model = genAI.getGenerativeModel({ model: modelName });
       const result = await model.generateContent(parts);
@@ -76,13 +76,14 @@ export async function POST(request: Request) {
           });
         }
         const matched =
-          typeof parsed.matchedWorkerId === "string"
+          parsed.confidence === "high" && typeof parsed.matchedWorkerId === "string"
             ? registered.find((w) => w.id === parsed.matchedWorkerId)
             : undefined;
         return NextResponse.json({
           matchedWorkerId: matched?.id || null,
           matchedWorkerName: matched?.name || null,
-          confidence: parsed.confidence || "medium",
+          confidence: parsed.confidence || "low",
+          error: matched ? undefined : "Face not matched clearly — look straight at camera",
         });
       }
     } catch {
