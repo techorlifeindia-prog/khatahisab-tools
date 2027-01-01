@@ -9,6 +9,7 @@ import LiveCameraModal from "@/components/LiveCameraModal";
 import ModalPortal from "@/components/ModalPortal";
 import { PageBackButton } from "@/components/PageBackButton";
 import { MobileMenu } from "@/components/MobileMenu";
+import { matchWorkerFace128D } from "@/lib/faceBiometric";
 import type {
   FactoryWorker,
   HourlyProductionLog,
@@ -162,18 +163,8 @@ export default function AttendancePage() {
   const handleFaceCapture = async (capturedPhoto: string) => {
     setFaceChecking(true);
     try {
-      const res = await fetch("/api/supervisor-face", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ capturedPhoto }),
-      });
-      const data = (await res.json()) as {
-        matchedWorkerId?: string | null;
-        matchedWorkerName?: string | null;
-        confidence?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.matchedWorkerId) {
+      const data = await matchWorkerFace128D(capturedPhoto, displayWorkers);
+      if (!data.matchedWorkerId) {
         playBiometricTone([260, 195], 0.18, "sawtooth");
         setToastMsg(data.error || "Face not matched — tap worker manually");
         return;
