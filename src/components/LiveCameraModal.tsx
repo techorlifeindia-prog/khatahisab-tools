@@ -27,7 +27,6 @@ export default function LiveCameraModal({
   onClose,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const lastFrameRef = useRef<Uint8ClampedArray | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
@@ -161,7 +160,7 @@ export default function LiveCameraModal({
           </div>
           <div className="p-3 space-y-2.5">
             <div className="relative aspect-[4/3] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center">
-              <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+              <video ref={videoRef} autoPlay playsInline muted className={error ? "hidden" : "w-full h-full object-cover"} />
               {ready && facingMode === "user" && (
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
                   <div className="w-36 h-44 rounded-full border-2 border-dashed border-white/65" />
@@ -172,28 +171,37 @@ export default function LiveCameraModal({
                   )}
                 </div>
               )}
-              {error && <p className="absolute inset-x-4 text-center text-xs font-bold text-amber-300">{error}</p>}
+              {error && (
+                <div className="px-4 text-center space-y-2">
+                  <Camera className="w-8 h-8 text-amber-400 mx-auto opacity-80" />
+                  <p className="text-xs font-bold text-amber-300">{error}</p>
+                </div>
+              )}
             </div>
-            {!autoCaptureMs && (
+            {(!autoCaptureMs || error) && (
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!ready}
-                  onClick={handleCapture}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-extrabold"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>Capture Photo</span>
-                </button>
-                <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700"
-                >
+                {error ? (
+                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold cursor-pointer">
+                    <input type="file" accept="image/*" capture={facingMode} onChange={handleFile} className="sr-only" />
+                    <Camera className="w-4 h-4" />
+                    <span>Take Photo</span>
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!ready}
+                    onClick={handleCapture}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-extrabold"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>Capture Photo</span>
+                  </button>
+                )}
+                <label className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 cursor-pointer">
+                  <input type="file" accept="image/*" onChange={handleFile} className="sr-only" />
                   <Upload className="w-3.5 h-3.5" />
                   <span>Upload</span>
-                </button>
+                </label>
               </div>
             )}
           </div>
