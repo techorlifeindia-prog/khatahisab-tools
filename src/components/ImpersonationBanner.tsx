@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { signIn, useSession } from "next-auth/react";
-import { ArrowLeft, Eye, Loader2 } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, X } from "lucide-react";
 
 interface ImpersonationUser {
   email?: string | null;
@@ -13,6 +13,7 @@ interface ImpersonationUser {
 export function ImpersonationBanner() {
   const { data: session } = useSession();
   const [exiting, setExiting] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const user = session?.user as ImpersonationUser | undefined;
   if (!user?.impersonatedBy) return null;
@@ -42,20 +43,22 @@ export function ImpersonationBanner() {
   };
 
   return (
-    <div className="sticky top-0 z-[70] w-full bg-slate-900/95 backdrop-blur-md text-white px-3 py-1 border-b border-white/10 flex items-center justify-between gap-2 text-[11px] font-bold">
-      <div className="flex items-center gap-1.5 min-w-0">
-        <Eye className="w-3 h-3 text-amber-400 shrink-0" />
-        <span className="truncate text-slate-200">{user.email}</span>
-      </div>
-      <button
-        type="button"
-        disabled={exiting}
-        onClick={handleExit}
-        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-[10px] font-extrabold shrink-0 disabled:opacity-60 transition"
-      >
-        {exiting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <ArrowLeft className="w-2.5 h-2.5" />}
-        <span>{exiting ? "..." : "Admin"}</span>
+    <div className={`fixed top-1/2 -translate-y-1/2 z-[70] flex items-center gap-1.5 text-white text-[11px] font-bold transition-all ${open ? "left-2 max-w-[calc(100vw-24px)] bg-slate-900/95 backdrop-blur-md pl-2.5 pr-1.5 py-1.5 rounded-2xl border border-white/15 shadow-2xl" : "left-0 bg-slate-900/35 hover:bg-slate-900/80 pl-1 pr-1.5 py-2 rounded-r-xl border border-l-0 border-white/20 shadow-sm"}`}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Collapse" : "Show Impersonation Controls"} className="text-amber-400 shrink-0">
+        <Eye className="w-3.5 h-3.5" />
       </button>
+      {open && (
+        <>
+          <span className="truncate max-w-[160px] text-slate-100">{user.email}</span>
+          <button type="button" disabled={exiting} onClick={handleExit} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black shrink-0 disabled:opacity-60">
+            {exiting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <ArrowLeft className="w-2.5 h-2.5" />}
+            <span>{exiting ? "..." : "Admin"}</span>
+          </button>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="p-0.5 text-slate-400 hover:text-white">
+            <X className="w-3 h-3" />
+          </button>
+        </>
+      )}
     </div>
   );
 }
