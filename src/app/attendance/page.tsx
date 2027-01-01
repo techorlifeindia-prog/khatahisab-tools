@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2, Loader2, Plus, Users, Wrench } from "lucide-react";
 import LiveCameraModal from "@/components/LiveCameraModal";
 import ModalPortal from "@/components/ModalPortal";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { PageBackButton } from "@/components/PageBackButton";
 import { MobileMenu } from "@/components/MobileMenu";
 import { matchWorkerFace128D } from "@/lib/faceBiometric";
@@ -84,6 +85,7 @@ export default function AttendancePage() {
   const [faceChecking, setFaceChecking] = useState(false);
   const [faceCamOpen, setFaceCamOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
+  const [confirmWorker, setConfirmWorker] = useState<{ id: string; name: string; isPresent: boolean } | null>(null);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -312,7 +314,7 @@ export default function AttendancePage() {
               return (
                 <div
                   key={w.id}
-                  onClick={() => toggleAttendance(w.id)}
+                  onClick={() => setConfirmWorker({ id: w.id, name: w.name, isPresent: Boolean(att) })}
                   className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 transition ${att
                     ? isWorking
                       ? "bg-emerald-50/70 border-emerald-200"
@@ -369,6 +371,19 @@ export default function AttendancePage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmWorker)}
+        title={confirmWorker?.isPresent ? "Mark Absent?" : "Mark Present?"}
+        message={confirmWorker ? `${confirmWorker.isPresent ? "Remove" : "Mark"} ${confirmWorker.name}'s attendance for ${filterDate}?` : ""}
+        confirmLabel={confirmWorker?.isPresent ? "Mark Absent" : "Mark Present"}
+        variant={confirmWorker?.isPresent ? "danger" : "success"}
+        onConfirm={() => {
+          if (confirmWorker) void toggleAttendance(confirmWorker.id);
+          setConfirmWorker(null);
+        }}
+        onCancel={() => setConfirmWorker(null)}
+      />
 
       <LiveCameraModal
         open={faceCamOpen}

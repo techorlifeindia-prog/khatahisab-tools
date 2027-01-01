@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useLocalPref } from "@/lib/useLocalPref";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowDown, ArrowUp, Camera, Download, Pencil, Plus, Printer, QrCode, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, Download, Pencil, Plus, Printer, QrCode, Search, Trash2, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import ActionMenu from "@/components/ActionMenu";
 import LiveCameraModal from "@/components/LiveCameraModal";
@@ -91,6 +91,8 @@ export default function MachineQrSetupModal({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [printOnlyId, setPrintOnlyId] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showForm, setShowForm] = useState(false);
   const [machineStage, setMachineStage] = useState("Production");
   const [cavity, setCavity] = useState("1");
   const [targetPerHour, setTargetPerHour] = useState("500");
@@ -110,7 +112,7 @@ export default function MachineQrSetupModal({
       .then((d: { items?: ErpInventoryItem[] } | null) => {
         if (!cancelled && Array.isArray(d?.items)) setErpItems(d.items);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -132,6 +134,8 @@ export default function MachineQrSetupModal({
 
   const resetForm = (nextTab: typeof tab = tab) => {
     setEditingId(null);
+    setShowForm(false);
+    setSearchQuery("");
     setName("");
     const st = stages[0]?.name || "Production";
     setMachineStage(st);
@@ -191,34 +195,34 @@ export default function MachineQrSetupModal({
         const selErp = erpItems.find((i) => String(i.id) === erpProductId);
         const erpFields = selErp
           ? {
-              erpProductId: selErp.id,
-              erpProductName: selErp.name,
-              erpConsumePerPc: Math.max(0.001, Number(erpConsumePerPc) || 1),
-              erpAction,
-            }
+            erpProductId: selErp.id,
+            erpProductName: selErp.name,
+            erpConsumePerPc: Math.max(0.001, Number(erpConsumePerPc) || 1),
+            erpAction,
+          }
           : {
-              erpProductId: undefined,
-              erpProductName: undefined,
-              erpConsumePerPc: undefined,
-              erpAction: undefined,
-            };
+            erpProductId: undefined,
+            erpProductName: undefined,
+            erpConsumePerPc: undefined,
+            erpAction: undefined,
+          };
         const nextStages = editingId
           ? stages.map((s) =>
-              s.id === editingId
-                ? { ...s, name: cleanName, defaultCavity: cav, defaultTargetPerHour: tgt, ...erpFields }
-                : s
-            )
+            s.id === editingId
+              ? { ...s, name: cleanName, defaultCavity: cav, defaultTargetPerHour: tgt, ...erpFields }
+              : s
+          )
           : [
-              ...stages,
-              {
-                id: `st_${Date.now().toString(36)}`,
-                name: cleanName,
-                order: stages.length + 1,
-                defaultCavity: cav,
-                defaultTargetPerHour: tgt,
-                ...erpFields,
-              },
-            ];
+            ...stages,
+            {
+              id: `st_${Date.now().toString(36)}`,
+              name: cleanName,
+              order: stages.length + 1,
+              defaultCavity: cav,
+              defaultTargetPerHour: tgt,
+              ...erpFields,
+            },
+          ];
         await onSaveSetup(machines, workers, moulds, undefined, nextStages);
       }
       resetForm();
@@ -229,6 +233,7 @@ export default function MachineQrSetupModal({
 
   const handleEditStart = (id: string) => {
     setEditingId(id);
+    setShowForm(true);
     if (tab === "machines") {
       const m = machines.find((x) => x.id === id);
       if (!m) return;
@@ -292,24 +297,24 @@ export default function MachineQrSetupModal({
   const qrItems =
     tab === "machines"
       ? machines.map((m) => ({
-          id: m.id,
-          title: m.name,
-          sub: `${m.stage} • ${m.cavity}x • ${m.targetPerHour || 180} shots (${(m.cavity || 1) * (m.targetPerHour || 180)} pcs/hr)`,
-          qrVal: `KH-M:${m.id}`,
-        }))
+        id: m.id,
+        title: m.name,
+        sub: `${m.stage} • ${m.cavity}x • ${m.targetPerHour || 180} shots (${(m.cavity || 1) * (m.targetPerHour || 180)} pcs/hr)`,
+        qrVal: `KH-M:${m.id}`,
+      }))
       : tab === "workers"
         ? workers.map((w) => ({
-            id: w.id,
-            title: w.name,
-            sub: w.primaryRole,
-            qrVal: `KH-W:${w.id}`,
-          }))
+          id: w.id,
+          title: w.name,
+          sub: w.primaryRole,
+          qrVal: `KH-W:${w.id}`,
+        }))
         : moulds.map((d) => ({
-            id: d.id,
-            title: d.name,
-            sub: `${d.cavity}x Cavity`,
-            qrVal: `KH-D:${d.id}`,
-          }));
+          id: d.id,
+          title: d.name,
+          sub: `${d.cavity}x Cavity`,
+          qrVal: `KH-D:${d.id}`,
+        }));
 
   const typeTag = tab === "machines" ? "MACHINE" : tab === "workers" ? "WORKER" : "MOULD";
 
@@ -348,6 +353,9 @@ export default function MachineQrSetupModal({
     };
     img.src = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgData)))}`;
   };
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredQr = q ? qrItems.filter((i) => i.title.toLowerCase().includes(q) || i.sub.toLowerCase().includes(q)) : qrItems;
 
   return (
     <ModalPortal>
@@ -401,13 +409,13 @@ export default function MachineQrSetupModal({
                 type="button"
                 onClick={() => {
                   setTabPref(t);
+                  setSearchQuery("");
                   resetForm(t);
                 }}
-                className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition ${
-                  tab === t
-                    ? TAB_THEME[t].activeTab
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition ${tab === t
+                  ? TAB_THEME[t].activeTab
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
               >
                 {t === "machines"
                   ? `Machines (${machines.length})`
@@ -421,219 +429,230 @@ export default function MachineQrSetupModal({
           </div>
 
           {tab === "stages" && (
-          <div className="shrink-0 mx-3 sm:mx-4 mt-2.5 px-2.5 py-2 rounded-xl bg-indigo-50/60 border border-indigo-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-700 print:hidden">
-            <span className="font-black text-indigo-950">Factory Shift:</span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <select
-                value={shift.startHour}
-                onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, startHour: Number(e.target.value) })}
-                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
-                aria-label="Shift Start"
-              >
-                {Array.from({ length: 13 }, (_, i) => i + 5).map((h) => (
-                  <option key={h} value={h}>Start {String(h).padStart(2, "0")}:00</option>
-                ))}
-              </select>
-              <select
-                value={shift.lunchHour === null ? "" : shift.lunchHour}
-                onChange={(e) =>
-                  onSaveSetup(machines, workers, moulds, {
-                    ...shift,
-                    lunchHour: e.target.value === "" ? null : Number(e.target.value),
-                  })
-                }
-                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
-                aria-label="Lunch Hour"
-              >
-                <option value="">No Lunch</option>
-                {Array.from({ length: 6 }, (_, i) => i + 12).map((h) => (
-                  <option key={h} value={h}>Lunch {String(h).padStart(2, "0")}:00</option>
-                ))}
-              </select>
-              <select
-                value={shift.endHour}
-                onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, endHour: Number(e.target.value) })}
-                className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
-                aria-label="Shift End"
-              >
-                {Array.from({ length: 10 }, (_, i) => i + 14).map((h) => (
-                  <option key={h} value={h}>End {String(h).padStart(2, "0")}:00</option>
-                ))}
-              </select>
+            <div className="shrink-0 mx-3 sm:mx-4 mt-2.5 px-2.5 py-2 rounded-xl bg-indigo-50/60 border border-indigo-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-700 print:hidden">
+              <span className="font-black text-indigo-950">Factory Shift:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <select
+                  value={shift.startHour}
+                  onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, startHour: Number(e.target.value) })}
+                  className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                  aria-label="Shift Start"
+                >
+                  {Array.from({ length: 13 }, (_, i) => i + 5).map((h) => (
+                    <option key={h} value={h}>Start {String(h).padStart(2, "0")}:00</option>
+                  ))}
+                </select>
+                <select
+                  value={shift.lunchHour === null ? "" : shift.lunchHour}
+                  onChange={(e) =>
+                    onSaveSetup(machines, workers, moulds, {
+                      ...shift,
+                      lunchHour: e.target.value === "" ? null : Number(e.target.value),
+                    })
+                  }
+                  className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                  aria-label="Lunch Hour"
+                >
+                  <option value="">No Lunch</option>
+                  {Array.from({ length: 6 }, (_, i) => i + 12).map((h) => (
+                    <option key={h} value={h}>Lunch {String(h).padStart(2, "0")}:00</option>
+                  ))}
+                </select>
+                <select
+                  value={shift.endHour}
+                  onChange={(e) => onSaveSetup(machines, workers, moulds, { ...shift, endHour: Number(e.target.value) })}
+                  className="px-1.5 py-1 rounded-lg border border-slate-200 bg-white font-extrabold"
+                  aria-label="Shift End"
+                >
+                  {Array.from({ length: 10 }, (_, i) => i + 14).map((h) => (
+                    <option key={h} value={h}>End {String(h).padStart(2, "0")}:00</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
           )}
 
-          <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2 print:hidden">
-            {tab === "stages" && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-bold text-slate-500">Templates:</span>
-                {STAGE_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.label}
-                    type="button"
-                    disabled={saving}
-                    onClick={() =>
-                      saveStagesOrder(
-                        tpl.stages.map((s, idx) => ({
-                          id: `st_${Date.now().toString(36)}_${idx}`,
-                          name: s.name,
-                          order: idx + 1,
-                          defaultCavity: s.cav,
-                          defaultTargetPerHour: s.tgt,
-                        }))
-                      )
-                    }
-                    className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-extrabold text-blue-700"
-                  >
-                    + {tpl.label}
-                  </button>
-                ))}
+          {!(showForm || editingId) && (
+            <div className="shrink-0 px-3 sm:px-4 pt-2.5 pb-1 flex items-center gap-2 print:hidden">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={`Search or + Add ${tab}...`} className="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-bold text-slate-800 outline-none focus:border-blue-500" />
+                {searchQuery && <button type="button" onClick={() => setSearchQuery("")} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"><X className="w-3.5 h-3.5" /></button>}
               </div>
-            )}
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={
-                tab === "machines"
-                  ? "Machine Name (e.g. Mold 3 • Double)"
-                  : tab === "workers"
-                    ? "Worker Name (e.g. Vikash)"
-                    : tab === "moulds"
-                      ? "Mould / Die No. (e.g. 1254689+65 Micro 2x)"
-                      : "Stage Name (e.g. Cutting, Inner Mould, Packing)"
-              }
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:border-blue-500"
-            />
-            <div className="flex flex-wrap items-end gap-2">
-              {tab === "machines" && (
-                <div className="flex-1 min-w-[130px]">
-                  <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Stage</label>
-                  <select
-                    value={machineStage}
-                    onChange={(e) => {
-                      const nextStage = e.target.value;
-                      setMachineStage(nextStage);
-                      if (!editingId) {
-                        const defs = defaultsForStage(nextStage, "machines");
-                        setCavity(defs.cav);
-                        setTargetPerHour(defs.tgt);
-                        if (!name.trim() || name === machineStage) {
-                          setName(nextStage === "Production" ? "" : nextStage);
-                        }
+              <button type="button" onClick={() => { if (searchQuery.trim()) setName(searchQuery.trim()); setShowForm(true); }} className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shrink-0">
+                <Plus className="w-3.5 h-3.5" /><span>Add</span>
+              </button>
+            </div>
+          )}
+
+          {(showForm || Boolean(editingId)) && (
+            <form onSubmit={handleAdd} className="px-4 py-3 border-b border-slate-100 space-y-2 print:hidden">
+              {tab === "stages" && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-500">Templates:</span>
+                  {STAGE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.label}
+                      type="button"
+                      disabled={saving}
+                      onClick={() =>
+                        saveStagesOrder(
+                          tpl.stages.map((s, idx) => ({
+                            id: `st_${Date.now().toString(36)}_${idx}`,
+                            name: s.name,
+                            order: idx + 1,
+                            defaultCavity: s.cav,
+                            defaultTargetPerHour: s.tgt,
+                          }))
+                        )
                       }
-                    }}
-                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none focus:border-blue-500"
-                  >
-                    <option value="Production">Production (General)</option>
-                    {stages.map((st, idx) => (
-                      <option key={st.id} value={st.name}>
-                        {idx + 1}. {st.name}
-                      </option>
-                    ))}
-                  </select>
+                      className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-extrabold text-blue-700"
+                    >
+                      + {tpl.label}
+                    </button>
+                  ))}
                 </div>
               )}
-              {(tab === "machines" || tab === "moulds" || tab === "stages") && (
-                <>
-                  <div className="flex-1 min-w-[80px]">
-                    <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Cavity (pcs/shot)</label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={cavity}
-                      onChange={(e) => setCavity(e.target.value.replace(/\D/g, ""))}
-                      placeholder="1"
-                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-blue-500"
-                    />
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={
+                  tab === "machines"
+                    ? "+ Add Machine Name (e.g. Mold 3 • Double)"
+                    : tab === "workers"
+                      ? "+ Add New Worker Name (e.g. Vikash)"
+                      : tab === "moulds"
+                        ? "+ Add Mould / Die No. (e.g. 1254689+65)"
+                        : "+ Add Stage Name (e.g. Cutting, Packing)"
+                }
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none focus:border-blue-500"
+              />
+              <div className="flex flex-wrap items-end gap-2">
+                {tab === "machines" && (
+                  <div className="flex-1 min-w-[130px]">
+                    <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Stage</label>
+                    <select
+                      value={machineStage}
+                      onChange={(e) => {
+                        const nextStage = e.target.value;
+                        setMachineStage(nextStage);
+                        if (!editingId) {
+                          const defs = defaultsForStage(nextStage, "machines");
+                          setCavity(defs.cav);
+                          setTargetPerHour(defs.tgt);
+                          if (!name.trim() || name === machineStage) {
+                            setName(nextStage === "Production" ? "" : nextStage);
+                          }
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold outline-none focus:border-blue-500"
+                    >
+                      <option value="Production">Production (General)</option>
+                      {stages.map((st, idx) => (
+                        <option key={st.id} value={st.name}>
+                          {idx + 1}. {st.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  {(tab === "machines" || tab === "stages") && (
-                    <div className="flex-1 min-w-[110px]">
-                      <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">
-                        {(Number(cavity) || 1) > 1
-                          ? `Shots / Hr (= ${(Number(cavity) || 1) * (Number(targetPerHour) || 0)} pcs)`
-                          : "Target / Hr (pcs)"}
-                      </label>
+                )}
+                {(tab === "machines" || tab === "moulds" || tab === "stages") && (
+                  <>
+                    <div className="flex-1 min-w-[80px]">
+                      <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">Cavity (pcs/shot)</label>
                       <input
                         type="text"
                         inputMode="numeric"
-                        value={targetPerHour}
-                        onChange={(e) => setTargetPerHour(e.target.value.replace(/\D/g, ""))}
-                        placeholder="500"
+                        value={cavity}
+                        onChange={(e) => setCavity(e.target.value.replace(/\D/g, ""))}
+                        placeholder="1"
                         className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-blue-500"
                       />
                     </div>
-                  )}
-                </>
-              )}
-              {tab === "stages" && erpItems.length > 0 && (
-                <div className="w-full flex flex-wrap items-center gap-1.5 pt-1">
-                  <select
-                    value={erpProductId}
-                    onChange={(e) => setErpProductId(e.target.value)}
-                    className="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-800 outline-none"
-                  >
-                    <option value="">No ERP Stock Auto-Sync</option>
-                    {erpItems.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        ERP: {it.name} ({it.currentStock} {it.unit})
-                      </option>
-                    ))}
-                  </select>
-                  {erpProductId && (
-                    <>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={erpConsumePerPc}
-                        onChange={(e) => setErpConsumePerPc(e.target.value.replace(/[^\d.]/g, ""))}
-                        placeholder="1"
-                        title="Qty per pc"
-                        className="w-16 px-2 py-1.5 rounded-xl border border-indigo-200 text-xs font-bold text-center outline-none"
-                      />
-                      <select
-                        value={erpAction}
-                        onChange={(e) => setErpAction(e.target.value === "add" ? "add" : "subtract")}
-                        className="px-2 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-bold outline-none"
-                      >
-                        <option value="subtract">- Out (Use)</option>
-                        <option value="add">+ In (Ready)</option>
-                      </select>
-                    </>
-                  )}
-                </div>
-              )}
-              {tab === "workers" && (
-                <button
-                  type="button"
-                  disabled={!name.trim()}
-                  onClick={() => setFaceCamOpen(true)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
-                    facePhoto
+                    {(tab === "machines" || tab === "stages") && (
+                      <div className="flex-1 min-w-[110px]">
+                        <label className="block text-[10px] font-extrabold text-slate-500 mb-0.5">
+                          {(Number(cavity) || 1) > 1
+                            ? `Shots / Hr (= ${(Number(cavity) || 1) * (Number(targetPerHour) || 0)} pcs)`
+                            : "Target / Hr (pcs)"}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={targetPerHour}
+                          onChange={(e) => setTargetPerHour(e.target.value.replace(/\D/g, ""))}
+                          placeholder="500"
+                          className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-center outline-none focus:border-blue-500"
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+                {tab === "stages" && erpItems.length > 0 && (
+                  <div className="w-full flex flex-wrap items-center gap-1.5 pt-1">
+                    <select
+                      value={erpProductId}
+                      onChange={(e) => setErpProductId(e.target.value)}
+                      className="flex-1 min-w-[150px] px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/40 text-xs font-bold text-slate-800 outline-none"
+                    >
+                      <option value="">No ERP Stock Auto-Sync</option>
+                      {erpItems.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          ERP: {it.name} ({it.currentStock} {it.unit})
+                        </option>
+                      ))}
+                    </select>
+                    {erpProductId && (
+                      <>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={erpConsumePerPc}
+                          onChange={(e) => setErpConsumePerPc(e.target.value.replace(/[^\d.]/g, ""))}
+                          placeholder="1"
+                          title="Qty per pc"
+                          className="w-16 px-2 py-1.5 rounded-xl border border-indigo-200 text-xs font-bold text-center outline-none"
+                        />
+                        <select
+                          value={erpAction}
+                          onChange={(e) => setErpAction(e.target.value === "add" ? "add" : "subtract")}
+                          className="px-2 py-1.5 rounded-xl border border-indigo-200 bg-white text-xs font-bold outline-none"
+                        >
+                          <option value="subtract">- Out (Use)</option>
+                          <option value="add">+ In (Ready)</option>
+                        </select>
+                      </>
+                    )}
+                  </div>
+                )}
+                {tab === "workers" && (
+                  <button
+                    type="button"
+                    disabled={!name.trim()}
+                    onClick={() => setFaceCamOpen(true)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-extrabold shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${facePhoto
                       ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                       : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                  }`}
+                      }`}
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>{facePhoto ? "Face Ready ✓" : "Face Photo"}</span>
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={saving || !name.trim()}
+                  className={`inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl text-white text-xs font-extrabold disabled:opacity-50 ${editingId ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"
+                    } ${tab === "workers" && !editingId ? "flex-1" : "shrink-0"}`}
                 >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>{facePhoto ? "Face Ready ✓" : "Face Photo"}</span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>
+                    {editingId
+                      ? "Update"
+                      : `Add ${tab === "machines" ? "Machine" : tab === "workers" ? "Worker" : tab === "moulds" ? "Mould" : "Stage"}`}
+                  </span>
                 </button>
-              )}
-              <button
-                type="submit"
-                disabled={saving || !name.trim()}
-                className={`inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl text-white text-xs font-extrabold disabled:opacity-50 ${
-                  editingId ? "bg-emerald-600 hover:bg-emerald-700" : "bg-blue-600 hover:bg-blue-700"
-                } ${tab === "workers" && !editingId ? "flex-1" : "shrink-0"}`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>
-                  {editingId
-                    ? "Update"
-                    : `Add ${tab === "machines" ? "Machine" : tab === "workers" ? "Worker" : tab === "moulds" ? "Mould" : "Stage"}`}
-                </span>
-              </button>
-              {editingId && (
                 <button
                   type="button"
                   onClick={() => resetForm()}
@@ -641,9 +660,9 @@ export default function MachineQrSetupModal({
                 >
                   Cancel
                 </button>
-              )}
-            </div>
-          </form>
+              </div>
+            </form>
+          )}
 
           {tab === "stages" ? (
             <div className="p-4 overflow-y-auto space-y-2 print:hidden">
@@ -728,69 +747,73 @@ export default function MachineQrSetupModal({
             </div>
           ) : (
             <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5 print:p-0 print:grid-cols-2 print:gap-3 print:overflow-visible">
+              {q && !showForm && filteredQr.length === 0 && (
+                <button type="button" onClick={() => { setName(searchQuery.trim()); setShowForm(true); }} className="col-span-full px-3 py-2.5 rounded-xl border border-dashed border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-xs font-extrabold flex items-center justify-center gap-1.5 print:hidden">
+                  <Plus className="w-3.5 h-3.5" /><span>Add &quot;{searchQuery.trim()}&quot;</span>
+                </button>
+              )}
               {qrItems.length === 0 ? (
-              <p className="col-span-full text-center py-6 text-xs font-bold text-slate-400">
-                No {tab} added yet. Add one above to generate QR code.
-              </p>
-            ) : (
-              qrItems.map((item) => (
-                <div
-                  key={item.id}
-                  className={`p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center gap-3 print:h-[32mm] print:bg-white print:border-dashed print:border-slate-400 print:break-inside-avoid ${
-                    printOnlyId && printOnlyId !== item.id ? "print:hidden" : ""
-                  }`}
-                >
-                  <div className="p-1.5 bg-white rounded-lg border border-slate-200 shrink-0">
-                    <QRCodeSVG data-qr-svg={item.id} value={item.qrVal} size={64} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider mb-0.5 ${TAB_THEME[tab].badge}`}>
-                      {typeTag}
-                    </span>
-                    <div className="text-xs font-black text-slate-900 truncate">{item.title}</div>
-                    <div className="text-[11px] font-semibold text-slate-500 truncate">{item.sub}</div>
-                    <div className="text-[10px] font-mono text-slate-400 mt-0.5">{item.qrVal}</div>
-                  </div>
-                  <div className="print:hidden">
-                    <ActionMenu
-                      ariaLabel={`${item.title} actions`}
-                      menuZClass="z-[140]"
-                      items={[
-                        {
-                          label: "Print QR",
-                          icon: <Printer className="w-3.5 h-3.5" />,
-                          onClick: () => {
-                            setPrintOnlyId(item.id);
-                            window.setTimeout(() => {
-                              window.print();
-                              setPrintOnlyId(null);
-                            }, 80);
+                <p className="col-span-full text-center py-6 text-xs font-bold text-slate-400">
+                  No {tab} added yet. Add one above to generate QR code.
+                </p>
+              ) : (
+                filteredQr.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`p-2.5 rounded-xl border border-slate-200 bg-slate-50/60 flex items-center gap-3 print:h-[32mm] print:bg-white print:border-dashed print:border-slate-400 print:break-inside-avoid ${printOnlyId && printOnlyId !== item.id ? "print:hidden" : ""
+                      }`}
+                  >
+                    <div className="p-1.5 bg-white rounded-lg border border-slate-200 shrink-0">
+                      <QRCodeSVG data-qr-svg={item.id} value={item.qrVal} size={64} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider mb-0.5 ${TAB_THEME[tab].badge}`}>
+                        {typeTag}
+                      </span>
+                      <div className="text-xs font-black text-slate-900 truncate">{item.title}</div>
+                      <div className="text-[11px] font-semibold text-slate-500 truncate">{item.sub}</div>
+                      <div className="text-[10px] font-mono text-slate-400 mt-0.5">{item.qrVal}</div>
+                    </div>
+                    <div className="print:hidden">
+                      <ActionMenu
+                        ariaLabel={`${item.title} actions`}
+                        menuZClass="z-[140]"
+                        items={[
+                          {
+                            label: "Print QR",
+                            icon: <Printer className="w-3.5 h-3.5" />,
+                            onClick: () => {
+                              setPrintOnlyId(item.id);
+                              window.setTimeout(() => {
+                                window.print();
+                                setPrintOnlyId(null);
+                              }, 80);
+                            },
                           },
-                        },
-                        {
-                          label: "Download QR",
-                          icon: <Download className="w-3.5 h-3.5" />,
-                          onClick: () => handleDownloadQr(item),
-                        },
-                        {
-                          label: "Edit",
-                          icon: <Pencil className="w-3.5 h-3.5" />,
-                          onClick: () => handleEditStart(item.id),
-                        },
-                        {
-                          label: "Delete",
-                          icon: <Trash2 className="w-3.5 h-3.5" />,
-                          danger: true,
-                          confirmText: `Delete "${item.title}"?`,
-                          onClick: () => handleDelete(item.id),
-                        },
-                      ]}
-                    />
+                          {
+                            label: "Download QR",
+                            icon: <Download className="w-3.5 h-3.5" />,
+                            onClick: () => handleDownloadQr(item),
+                          },
+                          {
+                            label: "Edit",
+                            icon: <Pencil className="w-3.5 h-3.5" />,
+                            onClick: () => handleEditStart(item.id),
+                          },
+                          {
+                            label: "Delete",
+                            icon: <Trash2 className="w-3.5 h-3.5" />,
+                            danger: true,
+                            confirmText: `Delete "${item.title}"?`,
+                            onClick: () => handleDelete(item.id),
+                          },
+                        ]}
+                      />
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                ))
+              )}
+            </div>
           )}
         </div>
       </div>

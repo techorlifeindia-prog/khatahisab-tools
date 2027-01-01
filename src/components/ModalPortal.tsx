@@ -1,10 +1,13 @@
 // [TL-UI-F-CM: Document-Body Modal Portal Wrapper]
 "use client";
 
-import { ReactNode } from "react";
+import { ReactNode, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+const emptySubscribe = () => () => {};
+
 export default function ModalPortal({ children }: { children: ReactNode }) {
-  if (typeof document === "undefined") return null;
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  if (!mounted) return null;
   return createPortal(children, document.body);
 }
