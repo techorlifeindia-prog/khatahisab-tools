@@ -25,10 +25,16 @@ export async function POST(request: Request) {
   if (body.mode === "register") {
     const namesHint = Array.isArray(body.workerNames) && body.workerNames.length > 0 ? body.workerNames.join(", ") : "none";
     const regPrompt = [
-      "You are reading a factory monthly attendance register photo (handwritten or printed).",
+      "You are reading an Indian factory monthly Attendance Register photo (may be rotated 90 degrees).",
       `Known workers: ${namesHint}`,
-      "For each worker row, count total present days (P / ✓ / 1 = 1 day, H / ½ = 0.5 day, A / × / 0 = 0, or read the Total column if present).",
-      'Reply strictly in JSON: {"entries": [{"name": "Vikash", "days": 26}]}',
+      "Also extract month in YYYY-MM format from the register header (e.g. 'Month Aug', 'Year 2026' -> '2026-08', else null).",
+      "For each worker row, extract:",
+      "- name: worker name (match known worker spelling if close)",
+      "- days: Total Days number (from Total Days column, or count P/✓=1, H=0.5)",
+      "- otHours: Over Time hours number (from Over Time column like '120h' -> 120, '64.5h' -> 64.5, else 0)",
+      "- rate: Monthly Wages Rate number (from Wages/Rate column like 16000, 16500, else 0)",
+      "- advance: Advance amount number (from Advance column like 1000, 4000, else 0)",
+      'Reply strictly in JSON: {"month": "2026-08", "entries": [{"name": "PRADEEP", "days": 28, "otHours": 120, "rate": 16000, "advance": 1000}]}',
     ].join("\n");
     for (const modelName of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
       try {
@@ -36,11 +42,23 @@ export async function POST(request: Request) {
         const result = await model.generateContent([regPrompt, { inlineData: { mimeType, data } }]);
         const jsonMatch = result.response.text().trim().match(/\{[\s\S]*\}/);
         if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]) as { entries?: { name?: string; days?: number }[] };
+          const parsed = JSON.parse(jsonMatch[0]) as {
+            month?: unknown;
+            entries?: { name?: string; days?: number; otHours?: number; rate?: number; advance?: number }[];
+          };
+          const month = typeof parsed.month === "string" && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : null;
           const entries = Array.isArray(parsed.entries)
-            ? parsed.entries.filter((e) => typeof e.name === "string" && typeof e.days === "number" && Number.isFinite(e.days))
+            ? parsed.entries
+                .filter((e) => typeof e.name === "string" && e.name.trim())
+                .map((e) => ({
+                  name: e.name!.trim(),
+                  days: typeof e.days === "number" && Number.isFinite(e.days) ? e.days : 0,
+                  otHours: typeof e.otHours === "number" && Number.isFinite(e.otHours) ? e.otHours : 0,
+                  rate: typeof e.rate === "number" && Number.isFinite(e.rate) ? e.rate : 0,
+                  advance: typeof e.advance === "number" && Number.isFinite(e.advance) ? e.advance : 0,
+                }))
             : [];
-          return NextResponse.json({ entries });
+          return NextResponse.json({ month, entries });
         }
       } catch {
         // Try next fallback model

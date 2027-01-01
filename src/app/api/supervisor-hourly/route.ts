@@ -104,6 +104,7 @@ interface HourlyDoc {
   attendanceByDate?: Record<string, WorkerAttendanceEntry[]>;
   advances?: WorkerAdvanceEntry[];
   manualDaysByMonth?: Record<string, Record<string, number>>;
+  manualOtByMonth?: Record<string, Record<string, number>>;
   logs: HourlyProductionLog[];
   updatedAt: Date;
 }
@@ -145,6 +146,7 @@ export async function GET() {
     attendanceByDate: doc?.attendanceByDate || {},
     advances: Array.isArray(doc?.advances) ? doc.advances : [],
     manualDaysByMonth: doc?.manualDaysByMonth || {},
+    manualOtByMonth: doc?.manualOtByMonth || {},
     logs: Array.isArray(doc?.logs) ? doc.logs : [],
     ownerEmail: auth.ctx.ownerEmail,
   });
@@ -391,6 +393,8 @@ export async function PATCH(request: Request) {
     advances?: WorkerAdvanceEntry[];
     manualDaysMonth?: string;
     manualDays?: Record<string, number>;
+    manualOtMonth?: string;
+    manualOt?: Record<string, number>;
   };
   const client = await getMongoClient();
   const col = client.db().collection<HourlyDoc>(COLLECTION);
@@ -430,14 +434,18 @@ export async function PATCH(request: Request) {
     body.manualDaysMonth && body.manualDays && typeof body.manualDays === "object"
       ? { ...(existing?.manualDaysByMonth || {}), [body.manualDaysMonth]: body.manualDays }
       : existing?.manualDaysByMonth || {};
+  const manualOtByMonth =
+    body.manualOtMonth && body.manualOt && typeof body.manualOt === "object"
+      ? { ...(existing?.manualOtByMonth || {}), [body.manualOtMonth]: body.manualOt }
+      : existing?.manualOtByMonth || {};
 
   await col.updateOne(
     { userEmail: auth.ctx.ownerEmail },
-    { $set: { machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth, logs: existing?.logs || [], updatedAt: new Date() } },
+    { $set: { machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth, manualOtByMonth, logs: existing?.logs || [], updatedAt: new Date() } },
     { upsert: true }
   );
 
-  return NextResponse.json({ machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth });
+  return NextResponse.json({ machines, workers, moulds, stages, shift, attendanceByDate, advances, manualDaysByMonth, manualOtByMonth });
 }
 
 // [TL-SUP-B-API-04: DELETE Hourly Log Entry]
